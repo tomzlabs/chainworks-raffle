@@ -59,6 +59,7 @@ contract MockVRFWrapper {
     uint256 public lastRequestId;
     address public lastConsumer;
     bytes public lastExtraArgs;
+    function setFee(uint256 value) external { fee = value; }
     function calculateRequestPriceNative(uint32, uint32) external view returns (uint256) { return fee; }
     function requestRandomWordsInNative(uint32, uint16, uint32, bytes calldata extraArgs)
         external payable returns (uint256)

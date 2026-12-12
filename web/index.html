@@ -55,7 +55,7 @@
   .figures { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--seam); border-bottom: 1px solid var(--seam); }
   .figures div { padding: 34px 24px 30px 0; min-width: 0; }
   .figures div + div { padding-left: 24px; border-left: 1px solid var(--seam); }
-  .figures b { display: block; font-size: clamp(24px, 2.8vw, 38px); line-height: 1.1; font-weight: 200; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .figures b { display: block; font-size: clamp(22px, 2.5vw, 34px); line-height: 1.1; font-weight: 200; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .figures span { display: block; margin-top: 10px; color: var(--ash); font-size: 13px; letter-spacing: .06em; }
 
   section.block { padding-top: 120px; }
@@ -84,6 +84,10 @@
   .rounds img, .rounds video { width: 64px; height: 64px; object-fit: cover; background: #000; mix-blend-mode: lighten; }
   .rounds .what { font-size: 16px; }
   .rounds .who { color: var(--ash); font-size: 13px; overflow-wrap: anywhere; }
+  .rounds .no { color: var(--ash); font-size: 13px; margin-right: 12px; font-variant-numeric: tabular-nums; }
+  .rounds .who a { color: var(--fog); text-decoration: none; border-bottom: 1px solid var(--seam); }
+  .rounds .who a:hover { color: var(--ember); border-color: var(--ember-dim); }
+  .more { margin: 14px 0 0; color: var(--ash); font-size: 13px; }
   .rounds time { color: var(--ash); font-size: 13px; text-align: right; letter-spacing: .04em; }
 
   footer { margin-top: 140px; padding: 30px 0 64px; border-top: 1px solid var(--seam); color: var(--ash); font-size: 12px; letter-spacing: .03em; }
@@ -129,9 +133,7 @@
       <p class="lede" data-i18n="lede"></p>
       <p id="demoBanner" class="sample" hidden data-i18n="demo"></p>
       <div class="cta">
-        <button id="register" class="solid" type="button" data-i18n="register" disabled></button>
-        <button id="unregister" type="button" data-i18n="unregister" hidden></button>
-        <button id="draw" type="button" data-i18n="draw" disabled></button>
+        <button id="draw" class="solid" type="button" data-i18n="draw" disabled></button>
       </div>
       <div id="msg" class="msg" role="status"></div>
     </div>
@@ -146,7 +148,7 @@
   <div class="figures">
     <div><b id="sBalance">–</b><span data-i18n="sBalance"></span></div>
     <div><b id="sPrizes">–</b><span data-i18n="sPrizes"></span></div>
-    <div><b id="sEntrants">–</b><span data-i18n="sEntrants"></span></div>
+    <div><b id="sStage">–</b><span data-i18n="sStage"></span></div>
     <div><b id="sRounds">–</b><span data-i18n="sRounds"></span></div>
     <div><b id="vSpent">–</b><span data-i18n="rSpent"></span></div>
   </div>
@@ -181,13 +183,33 @@
       <h2 data-i18n="tabActivity"></h2>
       <ul id="rounds" class="rounds"></ul>
       <p id="roundsEmpty" class="none" hidden data-i18n="roundsEmpty"></p>
+      <p id="roundsMore" class="more" hidden></p>
     </div>
+    <div>
+      <h2 data-i18n="buysTitle"></h2>
+      <ul id="buys" class="rounds"></ul>
+      <p id="buysEmpty" class="none" hidden data-i18n="buysEmpty"></p>
+      <p id="buysMore" class="more" hidden></p>
+    </div>
+  </section>
+
+  <section class="block two">
     <div>
       <h2 data-i18n="vaultTitle"></h2>
       <div class="pair"><span data-i18n="rCap"></span><span id="vCap">–</span></div>
       <div class="pair"><span data-i18n="rFee"></span><span id="vFee">–</span></div>
-      <div class="pair"><span data-i18n="rPending"></span><span id="vPending">–</span></div>
+      <div class="pair"><span data-i18n="rSnapshot"></span><span id="vSnapshot">–</span></div>
+      <div class="pair"><span data-i18n="rTicket"></span><span id="vTicket">–</span></div>
       <div class="pair"><span data-i18n="fVault"></span><span id="fVault">–</span></div>
+    </div>
+    <div>
+      <h2 data-i18n="moneyTitle"></h2>
+      <div class="pair"><span data-i18n="rReceived"></span><span id="fReceived">–</span></div>
+      <div class="pair"><span data-i18n="rSpent"></span><span id="fSpent">–</span></div>
+      <div class="pair"><span data-i18n="sBalance"></span><span id="fPool">–</span></div>
+      <div class="pair"><span data-i18n="rDevPaid"></span><span id="fDevPaid">–</span></div>
+      <div class="pair"><span data-i18n="rDevOwed"></span><span id="fDevOwed">–</span></div>
+      <div class="pair"><span data-i18n="rDev"></span><span id="fDev">–</span></div>
     </div>
   </section>
 
@@ -205,6 +227,7 @@ const CONFIG = {
   CHAIN_ID: 56,                                          // 56 = BNB Chain, 97 = BNB testnet
   RPC: "https://bsc-dataseed.binance.org",               // public read-only RPC
   OPENSEA_ITEM: "https://opensea.io/item/bsc/",          // + <nft>/<tokenId>
+  EXPLORER_ADDRESS: "https://bscscan.com/address/",      // + <address>; testnet: https://testnet.bscscan.com/address/
   IPFS_GATEWAY: "https://ipfs.io/ipfs/",
   // The collection's unrevealed artwork: the video, and a still frame of it for thumbnails and as the video poster.
   // Shown in sample mode and whenever a token's own artwork cannot be read from the chain. Leave "" to use the drawn placeholder.
@@ -214,65 +237,82 @@ const CONFIG = {
 };
 /* =============================================================== */
 
+const ROUND = "tuple(uint8 stage, uint48 snapshotBlock, uint48 committedAt, uint48 requestedAt, uint48 drawnAt, uint48 closedAt, address winner, bytes32 root, uint256 totalWeight, uint256 tokenId, uint256 requestId, uint256 winningTicket)";
 const ABI = [
-  "function summary() view returns (uint256 balanceWei, uint256 entrants, uint256 prizeCount, uint256 rounds, uint256 spentWei, bool drawPending)",
+  "function summary() view returns (uint256 balanceWei, uint256 prizeCount, uint256 results, uint256 spentWei, uint8 stage)",
+  `function currentRound() view returns (${ROUND})`,
+  `function recentRounds(uint256 limit) view returns (${ROUND}[])`,
+  "function recentPurchases(uint256 limit) view returns (tuple(uint256 tokenId, uint256 paidWei, uint64 timestamp)[])",
+  "function roundCount() view returns (uint256)",
+  "function purchaseCount() view returns (uint256)",
+  "function finances() view returns (uint256 receivedWei, uint256 developerOwedWei, uint256 developerPaidWei, uint256 spentWei, uint256 poolWei)",
+  "function developer() view returns (address)",
   "function prizes() view returns (uint256[])",
-  "function recentRounds(uint256 limit) view returns (tuple(address winner, uint256 tokenId, uint64 timestamp)[])",
-  "function isRegistered(address) view returns (bool)",
   "function minHolding() view returns (uint256)",
   "function maxPriceWei() view returns (uint256)",
-  "function drawFee() view returns (uint256)",
+  "function maxDrawFeeWei() view returns (uint256)",
   "function taxToken() view returns (address)",
   "function nft() view returns (address)",
-  "function register()",
-  "function unregister()",
   "function draw() returns (uint256)",
-  "error DrawPending()", "error AlreadyRegistered()", "error NotRegistered()", "error BelowThreshold()",
-  "error NoPrize()", "error NoEntrants()", "error FeeUnavailable()", "error Reentrancy()",
+  "error WrongStage()", "error TooEarly()", "error FeeTooHigh()", "error FeeUnavailable()", "error Reentrancy()",
 ];
 const ERC20 = ["function balanceOf(address) view returns (uint256)", "function symbol() view returns (string)", "function decimals() view returns (uint8)"];
 const ERC721 = ["function tokenURI(uint256) view returns (string)"];
+const REVIEW_SECONDS = 1800, STALE_SECONDS = 3600; // mirror the contract's constants
+const RECORDS = 12; // rows shown in each record list; the contract keeps all of them
 
 const TEXT = {
   zh: {
-    brand: "CHAINWORKS 抽奖金库", connect: "连接钱包", chip: "BNB Chain 上的税收回购抽奖", vaultTitle: "金库信息", demo: "示例数据：合约地址还没有填写，下面的内容仅用于展示页面效果。",
-    h1: "幕布之下，<br>是你的下一件奖品", lede: "每一笔交易税都进入金库。金库回购 Chainworks: OpenSea x BNB，每买到一个就抽一轮，直接转到中奖的持币地址。",
-    sBalance: "金库余额", sPrizes: "待抽奖品", sEntrants: "已登记地址", sRounds: "已开奖", rSpent: "累计回购",
-    tabItems: "待抽奖品", tabActivity: "开奖记录", tabAbout: "怎么参与",
-    dialNext: "下一件奖品", dialSaving: "距离下一次回购", dialReady: "金库的钱够回购下一件了",
-    mineTitle: "我的参与", rWallet: "钱包", rHolding: "我的持仓", rNeed: "参与门槛", rStatus: "状态",
-    register: "登记参与", unregister: "退出", draw: "发起抽奖",
-    how1: "<strong>登记一次</strong>，之后每一轮自动参与，不用质押、不用再操作。",
-    how2: "开奖时<strong>持仓必须达到门槛</strong>，卖掉就自动失去资格。", how3: "金库每回购到一个 NFT，任何人都能点<strong>发起抽奖</strong>，随机数来自 Chainlink VRF。",
-    how4: "中奖 NFT <strong>直接转到中奖地址</strong>，中过奖还能继续中。",
-    prizeEmpty: "金库正在攒钱回购下一个。", waiting: "等待开奖", rCap: "单个 NFT 回购价上限", rFee: "每轮随机数费用", rPending: "开奖状态",
-    thTime: "时间", thWinner: "中奖地址", thPrize: "奖品", roundsEmpty: "还没有开过奖。",
-    fVault: "金库合约", fNote: "金库里的 BNB 只能用于回购该系列 NFT 和支付随机数费用，任何人都无法提走。抽奖结果由链上随机数决定。",
+    brand: "CHAINWORKS 抽奖金库", connect: "连接钱包", demo: "示例数据：合约地址还没有填写，下面的内容仅用于展示页面效果。",
+    h1: "幕布之下，<br>是你的下一件奖品", lede: "每一笔交易税都进入金库：九成用来回购 Chainworks: OpenSea x BNB，每买到一个，就按持仓加权抽给一位持币人；一成归开发者。",
+    sBalance: "回购资金池", sPrizes: "待抽奖品", sStage: "本轮状态", sRounds: "已开奖", rSpent: "累计回购",
+    tabItems: "奖品", tabActivity: "开奖记录", tabAbout: "怎么参与", vaultTitle: "金库信息",
+    buysTitle: "回购记录", buysEmpty: "还没有回购过。", moneyTitle: "资金去向",
+    rReceived: "累计税收收入", rDevPaid: "开发者分成（10%）已支付", rDevOwed: "开发者分成待支付", rDev: "开发者地址",
+    roundNo: "第 {n} 轮", rsWon: "中奖地址 ", rsVoided: "快照作废，奖品回到队列", rsExpired: "无人领取，奖品回到队列",
+    ticketLine: "中奖号码 {ticket} / {total}，快照区块 {block}", snapLine: "快照区块 {block}", moreNote: "共 {n} 条，这里显示最近 {shown} 条，全部记录都在合约里。",
+    dialNext: "下一件奖品", dialNow: "本轮奖品", dialSaving: "距离下一次回购", dialReady: "金库的钱够回购下一件了",
+    mineTitle: "我的参与", rWallet: "钱包", rHolding: "我的持仓", rNeed: "最小持仓", rStatus: "状态",
+    draw: "发起抽奖", redraw: "重新请求随机数",
+    how1: "<strong>持有即参与</strong>。钱包里有币就自动在内，不用登记，不用质押。",
+    how2: "每轮开奖前，按一个已经过去的区块给所有持币地址<strong>拍快照并公开</strong>。持仓越多中奖概率越高，拆到多个钱包概率不变。",
+    how3: "快照公示 30 分钟后，任何人都能点<strong>发起抽奖</strong>。随机数来自 Chainlink VRF，在快照之后才产生。",
+    how4: "中奖 NFT <strong>直接转到中奖地址</strong>，不需要自己领取。",
+    prizeEmpty: "金库正在攒钱回购下一个。", waiting: "等待开奖", inReview: "快照公示中", inDraw: "开奖中", inClaim: "已开出",
+    rCap: "单个 NFT 回购价上限", rFee: "随机数费用上限", rSnapshot: "本轮快照", rTicket: "中奖号码",
+    snapshotAt: "区块 {block}", roundsEmpty: "还没有开过奖。",
+    fVault: "金库合约", fNote: "金库收入的 10% 归开发者地址，其余只能用于回购该系列 NFT 和支付随机数费用，任何人都无法提走。每一笔回购、每一轮的快照、中奖号码和中奖地址都记在合约里，公开可查。",
     fIndependent: "本站是独立项目，与 OpenSea 及 Chainworks 系列发行方没有关联。",
-    notConnected: "未连接", stIn: "已登记，每轮自动参与", stOut: "未登记", stLow: "持仓不足，暂时不能登记", stInLow: "已登记，但持仓低于门槛，开奖时会被移出",
-    pendingYes: "等待随机数", pendingNo: "空闲", wrongChain: "请把钱包切换到正确的网络。", noWallet: "没有检测到钱包。", sent: "交易已发送，等待确认…", done: "已完成。", rejected: "已取消。",
-    eDrawPending: "正在开奖中，开奖结束后再操作。", eBelowThreshold: "持仓没有达到门槛。", eNoPrize: "现在没有待抽的奖品。", eNoEntrants: "还没有人登记。", eFeeUnavailable: "金库余额不够支付随机数费用。",
-    eAlreadyRegistered: "这个地址已经登记过了。", eNotRegistered: "这个地址还没有登记。", eUnknown: "交易失败：",
+    notConnected: "未连接", stIn: "持仓达标，下一轮快照会计入", stLow: "低于最小持仓，不计入快照",
+    stage0: "等待下一轮", stage1: "快照公示中", stage1ready: "可以开奖了", stage2: "等待随机数", stage3: "已开出，发奖中",
+    wrongChain: "请把钱包切换到正确的网络。", noWallet: "没有检测到钱包。", sent: "交易已发送，等待确认…", done: "已完成。", rejected: "已取消。",
+    eWrongStage: "现在没有可以开奖的轮次。", eTooEarly: "还没到时间，稍后再试。", eFeeTooHigh: "当前 gas 价格下随机数费用超过上限，降低 gas 价格再试。", eFeeUnavailable: "金库余额不够支付随机数费用。", eUnknown: "交易失败：",
   },
   en: {
-    brand: "CHAINWORKS RAFFLE VAULT", connect: "Connect wallet", chip: "Tax-funded NFT raffle on BNB Chain", vaultTitle: "Vault details", demo: "Sample data: no contract address is configured yet, so this only shows how the page looks.",
-    h1: "Under the cloth,<br>your next prize", lede: "Every trade's tax goes to the vault. The vault buys Chainworks: OpenSea x BNB, and each one it buys is raffled straight to a holder's address.",
-    sBalance: "Vault balance", sPrizes: "Prizes waiting", sEntrants: "Registered", sRounds: "Rounds drawn", rSpent: "Spent on buybacks",
-    tabItems: "Prizes waiting", tabActivity: "Past rounds", tabAbout: "How to take part",
-    dialNext: "Next prize", dialSaving: "Progress to the next buyback", dialReady: "The vault can afford the next piece",
-    mineTitle: "My entry", rWallet: "Wallet", rHolding: "My holding", rNeed: "Minimum to enter", rStatus: "Status",
-    register: "Register", unregister: "Leave", draw: "Start a draw",
-    how1: "<strong>Register once</strong> and you are in every round. No staking, nothing else to do.",
-    how2: "You must <strong>hold the minimum at draw time</strong>. Sell and you drop out automatically.", how3: "Whenever the vault has bought an NFT, anyone can <strong>start a draw</strong>. Randomness comes from Chainlink VRF.",
-    how4: "The NFT goes <strong>straight to the winner's address</strong>. Winners stay in for later rounds.",
-    prizeEmpty: "The vault is saving up for the next one.", waiting: "Awaiting draw", rCap: "Price cap per NFT", rFee: "Randomness fee per round", rPending: "Draw status",
-    thTime: "Time", thWinner: "Winner", thPrize: "Prize", roundsEmpty: "No rounds yet.",
-    fVault: "Vault contract", fNote: "BNB in the vault can only buy NFTs of this collection and pay the randomness fee. Nobody can withdraw it. Winners are picked by on-chain randomness.",
+    brand: "CHAINWORKS RAFFLE VAULT", connect: "Connect wallet", demo: "Sample data: no contract address is configured yet, so this only shows how the page looks.",
+    h1: "Under the cloth,<br>your next prize", lede: "Every trade's tax goes to the vault. Nine tenths buys Chainworks: OpenSea x BNB, and each one bought is raffled to a holder, with odds proportional to balance. One tenth goes to the developer.",
+    sBalance: "Buyback pool", sPrizes: "Prizes waiting", sStage: "This round", sRounds: "Rounds won", rSpent: "Spent on buybacks",
+    tabItems: "Prizes", tabActivity: "Draw records", tabAbout: "How to take part", vaultTitle: "Vault details",
+    buysTitle: "Buyback records", buysEmpty: "Nothing bought yet.", moneyTitle: "Where the money goes",
+    rReceived: "Tax received", rDevPaid: "Developer share (10%) paid", rDevOwed: "Developer share owed", rDev: "Developer address",
+    roundNo: "Round {n}", rsWon: "Winner ", rsVoided: "Snapshot withdrawn, prize back in the queue", rsExpired: "Unclaimed, prize back in the queue",
+    ticketLine: "Ticket {ticket} of {total}, snapshot block {block}", snapLine: "Snapshot block {block}", moreNote: "{n} in total, the latest {shown} shown here. All of them are in the contract.",
+    dialNext: "Next prize", dialNow: "This round's prize", dialSaving: "Progress to the next buyback", dialReady: "The vault can afford the next piece",
+    mineTitle: "My entry", rWallet: "Wallet", rHolding: "My holding", rNeed: "Minimum holding", rStatus: "Status",
+    draw: "Start the draw", redraw: "Request randomness again",
+    how1: "<strong>Holding is entering.</strong> If the tokens are in your wallet you are in. No registration, no staking.",
+    how2: "Before each draw a <strong>public snapshot</strong> of every holder is taken at a past block. More tokens, better odds; splitting across wallets changes nothing.",
+    how3: "Thirty minutes after the snapshot is published, anyone can <strong>start the draw</strong>. Randomness comes from Chainlink VRF, after the snapshot exists.",
+    how4: "The NFT goes <strong>straight to the winner's address</strong>. Nothing to claim.",
+    prizeEmpty: "The vault is saving up for the next one.", waiting: "Awaiting draw", inReview: "Snapshot in review", inDraw: "Drawing", inClaim: "Drawn",
+    rCap: "Price cap per NFT", rFee: "Randomness fee cap", rSnapshot: "This round's snapshot", rTicket: "Winning ticket",
+    snapshotAt: "Block {block}", roundsEmpty: "No rounds yet.",
+    fVault: "Vault contract", fNote: "10% of the vault's income goes to the developer address. The rest can only buy NFTs of this collection and pay the randomness fee; nobody can withdraw it. Every purchase and every round's snapshot, winning ticket and winner are recorded in the contract for anyone to read.",
     fIndependent: "This is an independent project, not affiliated with OpenSea or the issuer of the Chainworks collection.",
-    notConnected: "Not connected", stIn: "Registered, in every round", stOut: "Not registered", stLow: "Holding below the minimum, cannot register yet", stInLow: "Registered, but below the minimum: you will be removed at the next draw",
-    pendingYes: "Waiting for randomness", pendingNo: "Idle", wrongChain: "Switch your wallet to the right network.", noWallet: "No wallet found.", sent: "Transaction sent, waiting for confirmation…", done: "Done.", rejected: "Cancelled.",
-    eDrawPending: "A draw is in progress. Try again when it settles.", eBelowThreshold: "Your holding is below the minimum.", eNoPrize: "There is no prize waiting right now.", eNoEntrants: "Nobody has registered yet.", eFeeUnavailable: "The vault cannot cover the randomness fee yet.",
-    eAlreadyRegistered: "This address is already registered.", eNotRegistered: "This address is not registered.", eUnknown: "Transaction failed: ",
+    notConnected: "Not connected", stIn: "Above the minimum: counted in the next snapshot", stLow: "Below the minimum: not counted",
+    stage0: "Waiting for the next round", stage1: "Snapshot in review", stage1ready: "Ready to draw", stage2: "Waiting for randomness", stage3: "Drawn, delivering",
+    wrongChain: "Switch your wallet to the right network.", noWallet: "No wallet found.", sent: "Transaction sent, waiting for confirmation…", done: "Done.", rejected: "Cancelled.",
+    eWrongStage: "There is no round to draw right now.", eTooEarly: "Not time yet. Try again later.", eFeeTooHigh: "At this gas price the randomness fee is over the cap. Lower the gas price and retry.", eFeeUnavailable: "The vault cannot cover the randomness fee yet.", eUnknown: "Transaction failed: ",
   },
 };
 
@@ -381,18 +421,34 @@ function applyStaticText() {
   if (state.account) $("connect").textContent = short(state.account);
 }
 
-const pieceName = (id) => `Chainworks \u2116${id}`;
+const pieceName = (id) => `Chainworks №${id}`;
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+/** What the draw button may do right now: "draw", "redraw" or null. */
+function drawAction(d) {
+  if (!d) return null;
+  if (d.stage === 1 && nowSeconds() >= d.round.committedAt + REVIEW_SECONDS) return "draw";
+  if (d.stage === 2 && nowSeconds() >= d.round.requestedAt + STALE_SECONDS) return "redraw";
+  return null;
+}
+function stageText(d) {
+  if (d.stage === 1) return drawAction(d) ? t("stage1ready") : t("stage1");
+  return t("stage" + d.stage);
+}
+const stageTag = (stage) => t(["waiting", "inReview", "inDraw", "inClaim"][stage]);
+
 let renderedKey = "";
 function renderLists(d) {
-  // rebuild only when the underlying data changed, so images do not flicker on every refresh
-  const key = [state.lang, d.prizes.join(","), d.recent.map((r) => r.tokenId + ":" + r.timestamp).join(",")].join("|");
+  // rebuild only when the underlying data changed, so the films do not restart on every refresh
+  const inPlay = d.stage !== 0 ? [d.round.tokenId] : [];
+  const key = [state.lang, d.stage, inPlay.join(","), d.prizes.join(","), d.roundCount, d.rounds.map((r) => r.stage + ":" + r.time).join(","), d.buyCount, d.buys.length, drawAction(d)].join("|");
   if (key === renderedKey) return;
   renderedKey = key;
 
   const box = $("prizes");
   box.replaceChildren();
-  $("prizesEmpty").hidden = d.prizes.length > 0;
-  for (const id of d.prizes) {
+  const shown = [...inPlay.map((id) => ({ id, tag: stageTag(d.stage) })), ...[...d.prizes].reverse().map((id) => ({ id, tag: t("waiting") }))];
+  $("prizesEmpty").hidden = shown.length > 0;
+  for (const { id, tag: label } of shown) {
     const a = document.createElement("a");
     a.className = "piece";
     a.href = `${CONFIG.OPENSEA_ITEM}${d.nft}/${id}`;
@@ -406,31 +462,72 @@ function renderLists(d) {
     name.textContent = pieceName(id);
     const tag = document.createElement("span");
     tag.className = "state";
-    tag.textContent = t("waiting");
+    tag.textContent = label;
     plaque.append(name, tag);
     a.append(art, plaque);
     box.append(a);
   }
 
-  const list = $("rounds");
-  list.replaceChildren();
-  $("roundsEmpty").hidden = d.recent.length > 0;
-  for (const r of d.recent) {
+  const when = (seconds) => {
+    const el = document.createElement("time");
+    el.textContent = new Date(seconds * 1000).toLocaleString(state.lang === "zh" ? "zh-CN" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
+    return el;
+  };
+  const row = (tokenId, heading, lines, seconds) => {
     const li = document.createElement("li");
     const text = document.createElement("div");
     const what = document.createElement("div");
     what.className = "what";
-    what.textContent = pieceName(r.tokenId);
-    const who = document.createElement("div");
-    who.className = "who";
-    who.textContent = short(r.winner);
-    who.title = r.winner;
-    text.append(what, who);
-    const when = document.createElement("time");
-    when.textContent = new Date(Number(r.timestamp) * 1000).toLocaleString(state.lang === "zh" ? "zh-CN" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
-    li.append(nftImg(r.tokenId, pieceName(r.tokenId)), text, when);
-    list.append(li);
-  }
+    what.append(...heading);
+    text.append(what, ...lines.map((content) => {
+      const line = document.createElement("div");
+      line.className = "who";
+      line.append(...[content].flat());
+      return line;
+    }));
+    li.append(nftImg(tokenId, pieceName(tokenId)), text, when(seconds));
+    return li;
+  };
+  const more = (el, total, shown) => {
+    el.hidden = total <= shown;
+    el.textContent = t("moreNote").replace("{n}", total).replace("{shown}", shown);
+  };
+  const units = (value) => fmtUnits(value, d.decimals, 2);
+
+  // draw records: every round, whatever its outcome
+  const list = $("rounds");
+  list.replaceChildren();
+  $("roundsEmpty").hidden = d.rounds.length > 0;
+  d.rounds.forEach((r, i) => {
+    const no = document.createElement("span");
+    no.className = "no";
+    no.textContent = t("roundNo").replace("{n}", d.roundCount - i);
+    let outcome;
+    if (r.stage === 4) {
+      const a = document.createElement("a");
+      a.href = CONFIG.EXPLORER_ADDRESS + r.winner;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = short(r.winner);
+      a.title = r.winner;
+      outcome = [t("rsWon"), a];
+    } else if (r.stage === 5) outcome = t("rsVoided");
+    else if (r.stage === 6) outcome = t("rsExpired");
+    else outcome = i === 0 ? stageText(d) : t("stage" + r.stage);
+    const block = r.snapshotBlock.toLocaleString("en-US");
+    const detail = r.drawnAt
+      ? t("ticketLine").replace("{ticket}", units(r.winningTicket)).replace("{total}", units(r.totalWeight)).replace("{block}", block)
+      : t("snapLine").replace("{block}", block);
+    list.append(row(r.tokenId, [no, pieceName(r.tokenId)], [outcome, detail], r.time));
+  });
+  more($("roundsMore"), d.roundCount, d.rounds.length);
+
+  // buyback records
+  const buys = $("buys");
+  buys.replaceChildren();
+  $("buysEmpty").hidden = d.buys.length > 0;
+  for (const b of d.buys) buys.append(row(b.tokenId, [pieceName(b.tokenId)], [fmtUnits(b.paidWei, 18, 5) + " BNB"], b.timestamp));
+  more($("buysMore"), d.buyCount, d.buys.length);
 }
 
 /* ------------------------------ hero art ------------------------------ */
@@ -438,14 +535,15 @@ function renderDial(d) {
   const note = $("dialNote"), media = $("portholeMedia");
   note.replaceChildren();
   const label = document.createElement("span");
-  const value = document.createElement(d && d.prizes.length ? "strong" : "b");
+  let value = document.createElement("b");
   let fill = 0, token = "collection";
-  if (d && d.prizes.length) {
-    const id = d.prizes[d.prizes.length - 1]; // the vault raffles the most recent purchase first
+  const featured = d ? (d.stage !== 0 ? d.round.tokenId : d.prizes[d.prizes.length - 1]) : undefined; // the vault raffles its most recent purchase first
+  if (featured !== undefined) {
     fill = 1;
-    token = id.toString();
-    label.textContent = t("dialNext");
-    value.textContent = pieceName(id);
+    token = featured.toString();
+    value = document.createElement("strong");
+    label.textContent = d.stage !== 0 ? t("dialNow") : t("dialNext");
+    value.textContent = pieceName(featured);
   } else if (d) {
     fill = d.maxPriceWei > 0n ? Math.min(1, Number((d.balanceWei * 1000n) / d.maxPriceWei) / 1000) : 0;
     label.textContent = fill >= 1 ? t("dialReady") : t("dialSaving");
@@ -467,13 +565,20 @@ function render() {
   const d = state.data;
   if (d) {
     $("sBalance").textContent = fmtUnits(d.balanceWei, 18) + " BNB";
-    $("sPrizes").textContent = d.prizes.length;
-    $("sEntrants").textContent = d.entrants.toString();
-    $("sRounds").textContent = d.rounds.toString();
+    $("sPrizes").textContent = d.prizes.length + (d.stage !== 0 ? 1 : 0);
+    $("sStage").textContent = stageText(d);
+    $("sRounds").textContent = d.results.toString();
     $("vSpent").textContent = fmtUnits(d.spentWei, 18) + " BNB";
     $("vCap").textContent = fmtUnits(d.maxPriceWei, 18) + " BNB";
-    $("vFee").textContent = d.drawFee == null ? "–" : fmtUnits(d.drawFee, 18, 5) + " BNB";
-    $("vPending").textContent = d.drawPending ? t("pendingYes") : t("pendingNo");
+    $("vFee").textContent = fmtUnits(d.maxDrawFeeWei, 18, 5) + " BNB";
+    $("vSnapshot").textContent = d.stage !== 0 ? t("snapshotAt").replace("{block}", d.round.snapshotBlock.toLocaleString("en-US")) : "–";
+    $("vTicket").textContent = d.stage === 3 ? `${fmtUnits(d.round.winningTicket, d.decimals, 2)} / ${fmtUnits(d.round.totalWeight, d.decimals, 2)}` : "–";
+    $("fReceived").textContent = fmtUnits(d.fin.received, 18) + " BNB";
+    $("fSpent").textContent = fmtUnits(d.spentWei, 18) + " BNB";
+    $("fPool").textContent = fmtUnits(d.balanceWei, 18) + " BNB";
+    $("fDevPaid").textContent = fmtUnits(d.fin.devPaid, 18) + " BNB";
+    $("fDevOwed").textContent = fmtUnits(d.fin.devOwed, 18) + " BNB";
+    $("fDev").textContent = d.developer;
     $("mNeed").textContent = `${fmtUnits(d.minHolding, d.decimals, 2)} ${d.symbol}`;
     $("fVault").textContent = CONFIG.VAULT || "–";
     renderLists(d);
@@ -483,29 +588,36 @@ function render() {
   const m = state.mine;
   $("mWallet").textContent = state.account ? short(state.account) : t("notConnected");
   $("mHolding").textContent = m && d ? `${fmtUnits(m.balance, d.decimals, 2)} ${d.symbol}` : "–";
-  const enough = !!(m && d && m.balance >= d.minHolding);
-  $("mStatus").textContent = !m ? "–" : m.registered ? (enough ? t("stIn") : t("stInLow")) : enough ? t("stOut") : t("stLow");
-  $("register").hidden = !!m?.registered;
-  $("unregister").hidden = !m?.registered;
-  $("register").disabled = !m || m.registered || !enough || !!d?.drawPending || state.demo;
-  $("unregister").disabled = !!d?.drawPending || state.demo;
-  $("draw").disabled = !d || !state.account || d.prizes.length === 0 || d.entrants === 0n || d.drawPending || state.demo;
+  $("mStatus").textContent = !m || !d ? "–" : m.balance >= d.minHolding ? t("stIn") : t("stLow");
+  const action = drawAction(d);
+  $("draw").textContent = t(action === "redraw" ? "redraw" : "draw");
+  $("draw").disabled = !action || !state.account || state.demo;
   const msg = $("msg");
   msg.textContent = state.msg ? t(state.msg.key) + (state.msg.extra ?? "") : "";
   msg.className = "msg" + (state.msg?.ok ? " ok" : "");
 }
 
 function demoData() {
-  const now = Math.floor(Date.now() / 1000);
+  const now = nowSeconds(), E = 10n ** 18n, m = (n) => BigInt(n) * 10n ** 15n; // m(70) = 0.07 BNB
+  const total = 812340000n * E, block = 71204388;
+  const round = (stage, tokenId, hoursAgo, winner, ticket) => ({
+    stage, tokenId, winner, snapshotBlock: block - hoursAgo * 1200, totalWeight: total, winningTicket: ticket * E,
+    committedAt: now - hoursAgo * 3600, requestedAt: 0, drawnAt: ticket ? now - hoursAgo * 3600 + 2000 : 0, time: now - hoursAgo * 3600 + (ticket ? 2100 : 0),
+  });
+  const rounds = [
+    { ...round(1, 941n, 0, null, 0n), committedAt: now - 600, time: now - 600 },
+    round(4, 1904n, 5, "0x8ba1f109551bD432803012645Ac136ddd64DBA72", 503117204n),
+    round(5, 1904n, 6, null, 0n),
+    round(4, 377n, 29, "0x2546BcD3c84621e976D8185a91A922aE77ECEc30", 88240519n),
+    round(4, 3051n, 70, "0xbDA5747bFD65F08deb54cb465eB87D40e51B197E", 761902331n),
+  ];
   return {
-    balanceWei: 412300000000000000n, entrants: 318n, rounds: 3n, spentWei: 301000000000000000n, drawPending: false,
-    prizes: [2817n, 941n], minHolding: 100000n * 10n ** 18n, maxPriceWei: 150000000000000000n, drawFee: 480000000000000n,
+    balanceWei: 426800000000000000n, results: 3n, spentWei: m(301), stage: 1, round: rounds[0], rounds, roundCount: 5,
+    prizes: [2817n], minHolding: E, maxPriceWei: m(150), maxDrawFeeWei: m(5),
     symbol: "TOKEN", decimals: 18, nft: "0x54683e1ebcec68a60ad702082ac68338cf8949fa",
-    recent: [
-      { winner: "0x8ba1f109551bD432803012645Ac136ddd64DBA72", tokenId: 1904n, timestamp: BigInt(now - 3600 * 5) },
-      { winner: "0x2546BcD3c84621e976D8185a91A922aE77ECEc30", tokenId: 377n, timestamp: BigInt(now - 3600 * 29) },
-      { winner: "0xbDA5747bFD65F08deb54cb465eB87D40e51B197E", tokenId: 3051n, timestamp: BigInt(now - 3600 * 70) },
-    ],
+    buys: [[941n, 70, 2], [2817n, 64, 9], [1904n, 58, 20], [377n, 55, 40], [3051n, 54, 90]].map(([tokenId, price, hoursAgo]) => ({ tokenId, paidWei: m(price), timestamp: now - hoursAgo * 3600 })),
+    buyCount: 5, fin: { received: m(812), devPaid: m(60), devOwed: 21200000000000000n },
+    developer: "0x37953E3F9775e20BA227a8f22C876b7cCEE20c52",
   };
 }
 
@@ -522,7 +634,7 @@ async function ensureLib() {
 async function refresh() {
   if (state.demo) {
     state.data = demoData();
-    state.mine = state.account ? { balance: 0n, registered: false } : null;
+    state.mine = state.account ? { balance: 0n } : null;
     return render();
   }
   await ensureLib();
@@ -533,17 +645,22 @@ async function refresh() {
     const [symbol, decimals] = await Promise.all([tokenRead.symbol().catch(() => "TOKEN"), tokenRead.decimals().catch(() => 18n)]);
     staticInfo = { nft, minHolding, symbol, decimals: Number(decimals) };
   }
-  const [s, prizes, recent, maxPriceWei, drawFee] = await Promise.all([
-    vaultRead.summary(), vaultRead.prizes(), vaultRead.recentRounds(20), vaultRead.maxPriceWei(), vaultRead.drawFee().catch(() => null),
+  const [s, round, prizes, rounds, buys, roundCount, buyCount, fin, developer, maxPriceWei, maxDrawFeeWei] = await Promise.all([
+    vaultRead.summary(), vaultRead.currentRound(), vaultRead.prizes(), vaultRead.recentRounds(RECORDS), vaultRead.recentPurchases(RECORDS),
+    vaultRead.roundCount(), vaultRead.purchaseCount(), vaultRead.finances(), vaultRead.developer(), vaultRead.maxPriceWei(), vaultRead.maxDrawFeeWei(),
   ]);
+  const plain = (r) => ({
+    stage: Number(r.stage), tokenId: r.tokenId, winner: r.winner, snapshotBlock: Number(r.snapshotBlock), committedAt: Number(r.committedAt),
+    requestedAt: Number(r.requestedAt), drawnAt: Number(r.drawnAt), totalWeight: r.totalWeight, winningTicket: r.winningTicket,
+    time: Number(r.closedAt) || Number(r.drawnAt) || Number(r.committedAt), // when the round last moved on
+  });
   state.data = {
-    ...staticInfo, balanceWei: s.balanceWei, entrants: s.entrants, rounds: s.rounds, spentWei: s.spentWei, drawPending: s.drawPending,
-    prizes: [...prizes], recent: recent.map((r) => ({ winner: r.winner, tokenId: r.tokenId, timestamp: r.timestamp })), maxPriceWei, drawFee,
+    ...staticInfo, balanceWei: s.balanceWei, results: s.results, spentWei: s.spentWei, stage: Number(s.stage), round: plain(round),
+    prizes: [...prizes], rounds: rounds.map(plain), roundCount: Number(roundCount),
+    buys: buys.map((b) => ({ tokenId: b.tokenId, paidWei: b.paidWei, timestamp: Number(b.timestamp) })), buyCount: Number(buyCount),
+    fin: { received: fin.receivedWei, devPaid: fin.developerPaidWei, devOwed: fin.developerOwedWei }, developer, maxPriceWei, maxDrawFeeWei,
   };
-  if (state.account) {
-    const [balance, registered] = await Promise.all([tokenRead.balanceOf(state.account), vaultRead.isRegistered(state.account)]);
-    state.mine = { balance, registered };
-  } else state.mine = null;
+  state.mine = state.account ? { balance: await tokenRead.balanceOf(state.account) } : null;
   render();
 }
 
@@ -557,7 +674,7 @@ async function connect() {
   } catch { state.msg = { key: "rejected" }; render(); }
 }
 
-async function send(method) {
+async function startDraw() {
   if (state.demo || !state.account) return;
   try {
     await ensureLib();
@@ -567,8 +684,7 @@ async function send(method) {
       catch { state.msg = { key: "wrongChain" }; return render(); }
     }
     const signer = await new lib.BrowserProvider(window.ethereum).getSigner();
-    const vault = new lib.Contract(CONFIG.VAULT, ABI, signer);
-    const tx = await vault[method]();
+    const tx = await new lib.Contract(CONFIG.VAULT, ABI, signer).draw();
     state.msg = { key: "sent", ok: true };
     render();
     await tx.wait();
@@ -579,7 +695,7 @@ async function send(method) {
       let name = error?.revert?.name;
       if (!name) {
         // some wallets hide the revert reason: replay the call read-only to recover it
-        try { await vaultRead[method].staticCall({ from: state.account }); } catch (replay) { name = replay?.revert?.name; }
+        try { await vaultRead.draw.staticCall({ from: state.account }); } catch (replay) { name = replay?.revert?.name; }
       }
       const key = name ? "e" + name : null;
       state.msg = key && TEXT.zh[key] ? { key } : { key: "eUnknown", extra: String(error?.shortMessage ?? error?.message ?? error).slice(0, 160) };
@@ -590,9 +706,7 @@ async function send(method) {
 
 $("lang").addEventListener("click", () => { state.lang = state.lang === "zh" ? "en" : "zh"; render(); });
 $("connect").addEventListener("click", connect);
-$("register").addEventListener("click", () => send("register"));
-$("unregister").addEventListener("click", () => send("unregister"));
-$("draw").addEventListener("click", () => send("draw"));
+$("draw").addEventListener("click", startDraw);
 if (window.ethereum?.on) {
   window.ethereum.on("accountsChanged", (accounts) => { state.account = accounts[0] ?? null; state.msg = null; refresh().catch(() => render()); });
   window.ethereum.on("chainChanged", () => refresh().catch(() => render()));
@@ -600,7 +714,7 @@ if (window.ethereum?.on) {
 
 render();
 refresh().catch((error) => { state.msg = { key: "eUnknown", extra: String(error?.shortMessage ?? error?.message ?? error).slice(0, 160) }; render(); });
-if (!state.demo) setInterval(() => refresh().catch(() => {}), 15000);
+setInterval(() => (state.demo ? render() : refresh().catch(() => {})), 15000);
 </script>
 </body>
 </html>
