@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>部署与管理：Chainworks 抽奖金库</title>
+<style>
+  :root { --black: #000; --seam: #26272a; --ash: #77797d; --fog: #b4b5b8; --bone: #f1ede6; --ember: #e8a04c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--black); color: var(--bone); font: 300 15px/1.7 "Helvetica Neue", "PingFang SC", -apple-system, "Microsoft YaHei", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 24px 96px; }
+  h1 { font-size: 30px; font-weight: 200; margin: 0 0 8px; }
+  h2 { font-size: 20px; font-weight: 300; margin: 0 0 6px; }
+  p { margin: 6px 0; color: var(--fog); }
+  .dim { color: var(--ash); font-size: 13px; }
+  section { border-top: 1px solid var(--seam); padding: 28px 0; }
+  section[aria-disabled="true"] { opacity: .45; }
+  button { font: 400 14px/1 inherit; cursor: pointer; padding: 13px 22px; color: #000; background: var(--bone); border: 1px solid var(--bone); border-radius: 0; margin: 10px 10px 0 0; }
+  button.ghost { background: transparent; color: var(--bone); border-color: var(--seam); }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  :focus-visible { outline: 1px solid var(--ember); outline-offset: 3px; }
+  label { display: block; margin-top: 14px; color: var(--ash); font-size: 13px; }
+  input { width: 100%; margin-top: 4px; padding: 10px 12px; background: #0b0b0b; color: var(--bone); border: 1px solid var(--seam); border-radius: 0; font: 400 14px/1.4 ui-monospace, Menlo, monospace; }
+  .value { margin-top: 4px; padding: 10px 12px; border: 1px solid var(--seam); font: 400 13px/1.5 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; color: var(--bone); min-height: 42px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  #status { position: sticky; top: 0; background: var(--black); padding: 12px 0; border-bottom: 1px solid var(--seam); z-index: 1; }
+  #msg { color: var(--ember); min-height: 22px; overflow-wrap: anywhere; }
+  #msg.ok { color: var(--fog); }
+  @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>部署与管理</h1>
+  <p>用你自己的浏览器钱包签名。这个页面不会接触私钥，所有交易都由钱包弹窗确认。</p>
+  <p class="dim">目前只开放 BNB 测试网（链 ID 97）。主网部署等测试网全流程走通后再开放。</p>
+
+  <div id="status">
+    <button id="connect" type="button">连接钱包</button>
+    <span id="who" class="dim"></span>
+    <div id="msg" role="status"></div>
+  </div>
+
+  <section id="s1">
+    <h2>第 1 步：部署测试奖品 NFT</h2>
+    <p>测试网上没有 Chainworks 系列，用一个谁都能铸造的测试 NFT 代替。</p>
+    <button id="deployNft" type="button" disabled>部署测试 NFT</button>
+    <label>测试 NFT 地址（已部署过可以直接粘贴）<input id="nft" autocomplete="off" spellcheck="false"></label>
+  </section>
+
+  <section id="s2">
+    <h2>第 2 步：部署金库工厂</h2>
+    <p>工厂把奖品 NFT、Seaport、Chainlink VRF 三个地址固定下来。Flap 发币时由它创建金库。</p>
+    <div class="row">
+      <div><label>Seaport</label><div class="value" id="seaport"></div></div>
+      <div><label>Chainlink VRF 包装合约</label><div class="value" id="wrapper"></div></div>
+    </div>
+    <button id="deployFactory" type="button" disabled>部署工厂</button>
+    <label>工厂地址（已部署过可以直接粘贴）<input id="factory" autocomplete="off" spellcheck="false"></label>
+  </section>
+
+  <section id="s3">
+    <h2>第 3 步：在 Flap 发税收代币时填这些</h2>
+    <p>金库工厂填上面的工厂地址。税收要全部分给金库（营销/受益人那一项 100%），10% 开发者分成由金库合约自己拆。</p>
+    <div class="row">
+      <label>开发者地址（收 10%）<input id="developer" autocomplete="off" spellcheck="false"></label>
+      <label>最小持仓（代币个数，低于它不进快照）<input id="minHolding" inputmode="decimal" value="100000"></label>
+      <label>单个 NFT 回购价上限（BNB，机器人之后会自动调）<input id="maxPrice" inputmode="decimal" value="0.15"></label>
+      <label>随机数费用上限（BNB）<input id="maxFee" inputmode="decimal" value="0.002"></label>
+    </div>
+    <label>如果 Flap 让你逐项填写，按这四个值填（单位已换算成最小单位）</label>
+    <div class="value" id="fields"></div>
+    <label>如果 Flap 要一整段 vaultData，复制这段</label>
+    <div class="value" id="vaultData"></div>
+    <button id="copyData" type="button" class="ghost">复制 vaultData</button>
+  </section>
+
+  <section id="s4">
+    <h2>第 4 步：发币之后</h2>
+    <p>粘贴金库地址，或者让页面从工厂的记录里找。</p>
+    <label>金库地址<input id="vault" autocomplete="off" spellcheck="false"></label>
+    <button id="findVault" type="button" class="ghost" disabled>从工厂查找金库</button>
+    <button id="loadVault" type="button" class="ghost" disabled>读取金库状态</button>
+    <div class="value" id="vaultInfo">–</div>
+
+    <label>把操作权交给机器人钱包（新建一个只放 gas 的钱包，把它的地址填在这里）<input id="newOperator" autocomplete="off" spellcheck="false"></label>
+    <button id="setOperator" type="button" disabled>设置 operator</button>
+
+    <p style="margin-top:22px">测试网专用：铸造一个测试 NFT 直接放进金库，当作一件待抽奖品（代替回购）。</p>
+    <button id="addPrize" type="button" disabled>铸造测试 NFT 并加入奖品</button>
+  </section>
+</main>
+
+<script type="module">
+const ETHERS = "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm";
+// Addresses read back from chain on 2026-12-12: Seaport 1.6 and the VRFV2PlusWrapper answer at these addresses on both networks.
+const NETWORKS = {
+  97: { name: "BNB 测试网", seaport: "0x0000000000000068F116a894984e2DB1123eB395", wrapper: "0x471506e6ADED0b9811D05B8cAc8Db25eE839Ac94" },
+};
+const DEVELOPER = "0x37953E3F9775e20BA227a8f22C876b7cCEE20c52";
+const $ = (id) => document.getElementById(id);
+const store = (key, value) => { try { if (value === undefined) return localStorage.getItem("raffle-deploy:" + key) ?? ""; localStorage.setItem("raffle-deploy:" + key, value); } catch { return ""; } };
+const say = (text, ok = false) => { $("msg").textContent = text; $("msg").className = ok ? "ok" : ""; };
+let lib, provider, signer, account, chainId, artifacts = {};
+
+async function artifact(name) {
+  if (!artifacts[name]) artifacts[name] = await (await fetch(`deploy/${name}.json`)).json();
+  return artifacts[name];
+}
+const addr = (id) => { try { return lib.getAddress($(id).value.trim()); } catch { return null; } };
+
+function updateData() {
+  if (!lib) return;
+  try {
+    const developer = lib.getAddress($("developer").value.trim());
+    const minHolding = lib.parseUnits($("minHolding").value.trim() || "0", 18);
+    const maxPrice = lib.parseEther($("maxPrice").value.trim() || "0");
+    const maxFee = lib.parseEther($("maxFee").value.trim() || "0");
+    if (minHolding === 0n || maxPrice === 0n || maxFee === 0n) throw new Error("三个数都必须大于 0");
+    $("fields").textContent = `developer = ${developer}\nminHolding = ${minHolding}\nmaxPriceWei = ${maxPrice}\nmaxDrawFeeWei = ${maxFee}`;
+    $("fields").style.whiteSpace = "pre-wrap";
+    $("vaultData").textContent = lib.AbiCoder.defaultAbiCoder().encode(["address", "uint256", "uint256", "uint256"], [developer, minHolding, maxPrice, maxFee]);
+  } catch (error) {
+    $("fields").textContent = "参数有误：" + (error.shortMessage ?? error.message);
+    $("vaultData").textContent = "";
+  }
+}
+
+function refreshButtons() {
+  const net = NETWORKS[chainId];
+  const ready = Boolean(signer && net);
+  $("deployNft").disabled = !ready;
+  $("deployFactory").disabled = !ready || !addr("nft");
+  $("findVault").disabled = !ready || !addr("factory");
+  $("loadVault").disabled = !ready || !addr("vault");
+  $("setOperator").disabled = !ready || !addr("vault") || !addr("newOperator");
+  $("addPrize").disabled = !ready || !addr("vault") || !addr("nft");
+  $("seaport").textContent = net?.seaport ?? "–";
+  $("wrapper").textContent = net?.wrapper ?? "–";
+  $("who").textContent = account ? `${account}，${net ? net.name : "链 ID " + chainId + "：请切换到 BNB 测试网（97）"}` : "";
+}
+
+async function connect() {
+  if (!window.ethereum) return say("没有检测到钱包。请在装了钱包插件的浏览器里打开这个页面。");
+  try {
+    lib ??= await import(ETHERS);
+    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+    provider = new lib.BrowserProvider(window.ethereum);
+    chainId = Number((await provider.getNetwork()).chainId);
+    if (!NETWORKS[chainId]) {
+      try {
+        await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x61" }] });
+        provider = new lib.BrowserProvider(window.ethereum);
+        chainId = Number((await provider.getNetwork()).chainId);
+      } catch { /* the status line tells the user to switch */ }
+    }
+    signer = await provider.getSigner();
+    account = lib.getAddress(accounts[0]);
+    say("");
+  } catch (error) { say("连接失败：" + (error.shortMessage ?? error.message)); }
+  updateData();
+  refreshButtons();
+}
+
+/** Run one wallet action with status text; returns its result or undefined on failure. */
+async function act(label, fn) {
+  try {
+    say(label + "：请在钱包里确认…", true);
+    const result = await fn();
+    say(label + "：完成。", true);
+    return result;
+  } catch (error) {
+    say(label + "失败：" + (error.code === "ACTION_REJECTED" ? "你在钱包里取消了。" : String(error.revert?.name ?? error.shortMessage ?? error.message).slice(0, 200)));
+  } finally { refreshButtons(); }
+}
+
+async function deploy(name, args) {
+  const a = await artifact(name);
+  const contract = await new lib.ContractFactory(a.abi, a.bytecode, signer).deploy(...args);
+  say("交易已发出，等待确认…", true);
+  await contract.waitForDeployment();
+  return contract.getAddress();
+}
+
+$("connect").addEventListener("click", connect);
+$("deployNft").addEventListener("click", () => act("部署测试 NFT", async () => {
+  const address = await deploy("TestPrizeNFT", []);
+  $("nft").value = address; store("nft", address);
+}));
+$("deployFactory").addEventListener("click", () => act("部署工厂", async () => {
+  const net = NETWORKS[chainId];
+  const address = await deploy("RaffleVaultFactory", [addr("nft"), net.seaport, net.wrapper]);
+  $("factory").value = address; store("factory", address);
+}));
+$("copyData").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("vaultData").textContent); say("已复制。", true); } catch { say("复制失败，请手动选中复制。"); }
+});
+$("findVault").addEventListener("click", () => act("查找金库", async () => {
+  const factory = new lib.Contract(addr("factory"), (await artifact("RaffleVaultFactory")).abi, provider);
+  const head = await provider.getBlockNumber();
+  let found = null;
+  // newest first, in small windows: public nodes refuse wide log queries
+  for (let to = head; to >= 0 && to > head - 50000 && !found; to -= 5000) {
+    const events = await factory.queryFilter(factory.filters.VaultCreated(), Math.max(0, to - 4999), to);
+    if (events.length) found = events[events.length - 1].args.vault;
+  }
+  if (!found) throw new Error("最近 5 万个区块里没找到。请从 Flap 的代币页面复制金库地址。");
+  $("vault").value = found; store("vault", found);
+}));
+async function vaultContract(withSigner) {
+  return new lib.Contract(addr("vault"), (await artifact("RaffleVault")).abi, withSigner ? signer : provider);
+}
+$("loadVault").addEventListener("click", () => act("读取金库状态", async () => {
+  const vault = await vaultContract(false);
+  const [operator, developer, taxToken, nft, fin, prizes, minHolding] = await Promise.all([vault.operator(), vault.developer(), vault.taxToken(), vault.nft(), vault.finances(), vault.prizes(), vault.minHolding()]);
+  store("vault", addr("vault"));
+  $("vaultInfo").style.whiteSpace = "pre-wrap";
+  $("vaultInfo").textContent = [
+    `代币 ${taxToken}`, `奖品 NFT ${nft}`, `operator ${operator}`, `开发者 ${developer}`,
+    `最小持仓 ${lib.formatUnits(minHolding, 18)}`,
+    `累计收入 ${lib.formatEther(fin.receivedWei)} BNB，回购资金池 ${lib.formatEther(fin.poolWei)} BNB，开发者待付 ${lib.formatEther(fin.developerOwedWei)} BNB`,
+    `待抽奖品 ${prizes.length} 件`,
+  ].join("\n");
+}));
+$("setOperator").addEventListener("click", () => act("设置 operator", async () => {
+  const vault = await vaultContract(true);
+  await (await vault.setOperator(addr("newOperator"))).wait();
+}));
+$("addPrize").addEventListener("click", () => act("铸造测试 NFT 并加入奖品", async () => {
+  const nft = new lib.Contract(addr("nft"), (await artifact("TestPrizeNFT")).abi, signer);
+  const vault = await vaultContract(true);
+  const receipt = await (await nft.mint(addr("vault"))).wait();
+  const tokenId = receipt.logs.map((l) => { try { return nft.interface.parseLog(l); } catch { return null; } }).find((l) => l?.name === "Transfer").args.tokenId;
+  say("已铸造，第二笔交易把它登记为奖品：请在钱包里确认…", true);
+  await (await vault.addPrize(tokenId)).wait();
+}));
+
+for (const id of ["nft", "factory", "vault", "newOperator"]) $(id).addEventListener("input", refreshButtons);
+for (const id of ["developer", "minHolding", "maxPrice", "maxFee"]) $(id).addEventListener("input", updateData);
+for (const id of ["nft", "factory", "vault"]) $(id).value = store(id);
+$("developer").value = DEVELOPER;
+if (window.ethereum?.on) {
+  window.ethereum.on("chainChanged", () => location.reload());
+  window.ethereum.on("accountsChanged", () => location.reload());
+}
+refreshButtons();
+</script>
+</body>
+</html>

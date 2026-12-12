@@ -58,20 +58,32 @@ Chainworks: OpenSea x BNB，每买到一个就按持仓加权抽给一位持币�
   否决一次结果。每一轮过期都会留在记录里
 - Flap guardian 按 Flap 规定拥有和 operator 相同的权限，且无法被移除
 
-## 部署前必须确认（都还没在链上验证过）
+## 部署前的确认情况
 
-1. NFT 合约 `0x54683e1ebcec68a60ad702082ac68338cf8949fa` 是 ERC-721（合约按 ERC-721 写的）
-2. Seaport 在 BSC 上的地址（1.6 通用地址是 `0x0000000000000068F116a894984e2DB1123eB395`），以及 OpenSea 对这个系列实际用的版本
-3. Chainlink VRF v2.5 Wrapper 地址：文档列的 BSC 主网是 `0x471506e6ADED0b9811D05B8cAc8Db25eE839Ac94`，
-   测试网在我读到的页面里显示成同一个地址，很可能有误，以 docs.chain.link 为准
-4. 盲盒揭晓规则：材质取决于持有人在 OpenSea 移动端的交易量，金库持有期间揭晓会怎样还不清楚
-5. Flap 把税收打进金库时给的 gas 是否足够（金库的 `receive()` 是空的，不写存储，要求最低）
+已从链上读回确认（2026-12-12）：
+- NFT 合约 `0x54683e1ebcec68a60ad702082ac68338cf8949fa` 支持 ERC-721 接口（链上 `name()` 返回 `hhhdhdhhhdhh`，和 OpenSea 上的系列名不同）
+- Seaport 1.6 和 VRF 包装合约在 BSC 主网、测试网的地址（见下）
+
+还没确认：
+1. Flap 把税收打进金库时给的 gas 是否足够（金库的 `receive()` 是空的，不写存储，要求最低）
+2. 盲盒揭晓规则：材质取决于持有人在 OpenSea 移动端的交易量，金库持有期间揭晓会怎样还不清楚
+3. 回购机器人连真实 OpenSea 接口的表现
+4. 没有第三方审计
 
 ## 部署步骤
 
-1. 部署 `RaffleVaultFactory(nft, seaport, vrfWrapper)`
-2. 在 Flap 发税收代币，选自己的工厂，`vaultData = abi.encode(address developer, uint256 minHolding, uint256 maxPriceWei, uint256 maxDrawFeeWei)`
-3. 把金库地址填进 `web/index.html` 的 `CONFIG.VAULT`，推到 `main` 分支，Vercel 自动上线
+用部署页面 `web/deploy.html`（线上是 `/deploy.html`），浏览器钱包签名，不需要私钥文件。目前只开放 BNB 测试网。
+
+1. 部署测试奖品 NFT `TestPrizeNFT`（测试网没有 Chainworks 系列，用它代替）
+2. 部署 `RaffleVaultFactory(nft, seaport, vrfWrapper)`
+3. 在 Flap 发税收代币：金库工厂填第 2 步的地址，税收全部分给金库，
+   `vaultData = abi.encode(address developer, uint256 minHolding, uint256 maxPriceWei, uint256 maxDrawFeeWei)`，页面会算好
+4. 发币后：把 operator 换成机器人钱包（`setOperator`），测试网上铸一个测试 NFT 放进金库当奖品
+5. 把金库地址填进 `web/index.html` 的 `CONFIG.VAULT`（测试网还要把 `CHAIN_ID` 改成 97、`RPC` 换成测试网节点），
+   并在 GitHub 仓库的 Variables 里填 `VAULT` 和 `TOKEN_START_BLOCK`
+
+2026-12-12 从链上读回确认过的地址（主网和测试网相同）：Seaport 1.6 `0x0000000000000068F116a894984e2DB1123eB395`，
+VRFV2PlusWrapper 1.0.0 `0x471506e6ADED0b9811D05B8cAc8Db25eE839Ac94`。随机数费用约为每 1 gwei gas 价 0.00037 BNB。
 
 ## 回购机器人（`bot/`）
 
