@@ -72,7 +72,8 @@ Chainworks: OpenSea x BNB，每买到一个就按持仓加权抽给一位持币�
 
 ## 部署步骤
 
-用部署页面 `web/deploy.html`（线上是 `/deploy.html`），浏览器钱包签名，不需要私钥文件。目前只开放 BNB 测试网。
+用部署页面 `web/deploy.html`（线上是 `/deploy.html`），浏览器钱包签名，不需要私钥文件。支持 BNB 主网和测试网，以钱包所在网络为准。
+主网上奖品固定为 Chainworks 系列，没有第 1 步和测试 NFT；部署工厂前要勾选确认。下面是测试网的步骤。
 
 1. 部署测试奖品 NFT `TestPrizeNFT`（测试网没有 Chainworks 系列，用它代替）
 2. 部署 `RaffleVaultFactory(nft, seaport, vrfWrapper)`

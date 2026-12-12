@@ -34,7 +34,7 @@
 <main>
   <h1>部署与管理</h1>
   <p>用你自己的浏览器钱包签名。这个页面不会接触私钥，所有交易都由钱包弹窗确认。</p>
-  <p class="dim">目前只开放 BNB 测试网（链 ID 97）。主网部署等测试网全流程走通后再开放。</p>
+  <p class="dim">支持 BNB 主网（链 ID 56）和 BNB 测试网（链 ID 97），以钱包当前所在的网络为准。</p>
 
   <div id="status">
     <button id="connect" type="button">连接钱包</button>
@@ -43,10 +43,10 @@
   </div>
 
   <section id="s1">
-    <h2>第 1 步：部署测试奖品 NFT</h2>
-    <p>测试网上没有 Chainworks 系列，用一个谁都能铸造的测试 NFT 代替。</p>
+    <h2>第 1 步：奖品 NFT</h2>
+    <p id="nftNote">测试网上没有 Chainworks 系列，用一个谁都能铸造的测试 NFT 代替。</p>
     <button id="deployNft" type="button" disabled>部署测试 NFT</button>
-    <label>测试 NFT 地址（已部署过可以直接粘贴）<input id="nft" autocomplete="off" spellcheck="false"></label>
+    <label>奖品 NFT 地址<input id="nft" autocomplete="off" spellcheck="false"></label>
   </section>
 
   <section id="s2">
@@ -56,6 +56,7 @@
       <div><label>Seaport</label><div class="value" id="seaport"></div></div>
       <div><label>Chainlink VRF 包装合约</label><div class="value" id="wrapper"></div></div>
     </div>
+    <label id="ackRow" hidden style="color:var(--ember)"><input id="ack" type="checkbox" style="width:auto;margin-right:8px">我知道：这套合约只在本地模拟链上测过，没有在真实链上跑过，也没有第三方审计；部署后规则不能修改。</label>
     <button id="deployFactory" type="button" disabled>部署工厂</button>
     <label>工厂地址（已部署过可以直接粘贴）<input id="factory" autocomplete="off" spellcheck="false"></label>
   </section>
@@ -87,8 +88,10 @@
     <label>把操作权交给机器人钱包（新建一个只放 gas 的钱包，把它的地址填在这里）<input id="newOperator" autocomplete="off" spellcheck="false"></label>
     <button id="setOperator" type="button" disabled>设置 operator</button>
 
-    <p style="margin-top:22px">测试网专用：铸造一个测试 NFT 直接放进金库，当作一件待抽奖品（代替回购）。</p>
-    <button id="addPrize" type="button" disabled>铸造测试 NFT 并加入奖品</button>
+    <div id="testOnly">
+      <p style="margin-top:22px">测试网专用：铸造一个测试 NFT 直接放进金库，当作一件待抽奖品（代替回购）。</p>
+      <button id="addPrize" type="button" disabled>铸造测试 NFT 并加入奖品</button>
+    </div>
   </section>
 </main>
 
@@ -96,6 +99,7 @@
 const ETHERS = "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm";
 // Addresses read back from chain on 2026-12-12: Seaport 1.6 and the VRFV2PlusWrapper answer at these addresses on both networks.
 const NETWORKS = {
+  56: { name: "BNB 主网", seaport: "0x0000000000000068F116a894984e2DB1123eB395", wrapper: "0x471506e6ADED0b9811D05B8cAc8Db25eE839Ac94", nft: "0x54683e1ebcec68a60ad702082ac68338cf8949fa" }, // Chainworks: OpenSea x BNB
   97: { name: "BNB 测试网", seaport: "0x0000000000000068F116a894984e2DB1123eB395", wrapper: "0x471506e6ADED0b9811D05B8cAc8Db25eE839Ac94" },
 };
 const DEVELOPER = "0x37953E3F9775e20BA227a8f22C876b7cCEE20c52";
@@ -130,15 +134,22 @@ function updateData() {
 function refreshButtons() {
   const net = NETWORKS[chainId];
   const ready = Boolean(signer && net);
-  $("deployNft").disabled = !ready;
-  $("deployFactory").disabled = !ready || !addr("nft");
+  const main = Boolean(net?.nft); // the real collection: no test NFT, and an explicit acknowledgement before deploying
+  if (main) $("nft").value = lib.getAddress(net.nft);
+  $("nft").readOnly = main;
+  $("deployNft").hidden = main;
+  $("nftNote").textContent = main ? "主网：奖品固定为 Chainworks: OpenSea x BNB 系列。" : "测试网上没有 Chainworks 系列，用一个谁都能铸造的测试 NFT 代替。";
+  $("ackRow").hidden = !main;
+  $("testOnly").hidden = main;
+  $("deployNft").disabled = !ready || main;
+  $("deployFactory").disabled = !ready || !addr("nft") || (main && !$("ack").checked);
   $("findVault").disabled = !ready || !addr("factory");
   $("loadVault").disabled = !ready || !addr("vault");
   $("setOperator").disabled = !ready || !addr("vault") || !addr("newOperator");
-  $("addPrize").disabled = !ready || !addr("vault") || !addr("nft");
+  $("addPrize").disabled = !ready || main || !addr("vault") || !addr("nft");
   $("seaport").textContent = net?.seaport ?? "–";
   $("wrapper").textContent = net?.wrapper ?? "–";
-  $("who").textContent = account ? `${account}，${net ? net.name : "链 ID " + chainId + "：请切换到 BNB 测试网（97）"}` : "";
+  $("who").textContent = account ? `${account}，${net ? net.name : "链 ID " + chainId + "：请把钱包切换到 BNB 主网（56）或测试网（97）"}` : "";
 }
 
 async function connect() {
@@ -148,15 +159,9 @@ async function connect() {
     const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
     provider = new lib.BrowserProvider(window.ethereum);
     chainId = Number((await provider.getNetwork()).chainId);
-    if (!NETWORKS[chainId]) {
-      try {
-        await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x61" }] });
-        provider = new lib.BrowserProvider(window.ethereum);
-        chainId = Number((await provider.getNetwork()).chainId);
-      } catch { /* the status line tells the user to switch */ }
-    }
     signer = await provider.getSigner();
     account = lib.getAddress(accounts[0]);
+    for (const id of ["factory", "vault"]) $(id).value = store(id + ":" + chainId); // addresses are kept per network
     say("");
   } catch (error) { say("连接失败：" + (error.shortMessage ?? error.message)); }
   updateData();
@@ -191,7 +196,7 @@ $("deployNft").addEventListener("click", () => act("部署测试 NFT", async () 
 $("deployFactory").addEventListener("click", () => act("部署工厂", async () => {
   const net = NETWORKS[chainId];
   const address = await deploy("RaffleVaultFactory", [addr("nft"), net.seaport, net.wrapper]);
-  $("factory").value = address; store("factory", address);
+  $("factory").value = address; store("factory:" + chainId, address);
 }));
 $("copyData").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("vaultData").textContent); say("已复制。", true); } catch { say("复制失败，请手动选中复制。"); }
@@ -206,7 +211,7 @@ $("findVault").addEventListener("click", () => act("查找金库", async () => {
     if (events.length) found = events[events.length - 1].args.vault;
   }
   if (!found) throw new Error("最近 5 万个区块里没找到。请从 Flap 的代币页面复制金库地址。");
-  $("vault").value = found; store("vault", found);
+  $("vault").value = found; store("vault:" + chainId, found);
 }));
 async function vaultContract(withSigner) {
   return new lib.Contract(addr("vault"), (await artifact("RaffleVault")).abi, withSigner ? signer : provider);
@@ -214,7 +219,7 @@ async function vaultContract(withSigner) {
 $("loadVault").addEventListener("click", () => act("读取金库状态", async () => {
   const vault = await vaultContract(false);
   const [operator, developer, taxToken, nft, fin, prizes, minHolding] = await Promise.all([vault.operator(), vault.developer(), vault.taxToken(), vault.nft(), vault.finances(), vault.prizes(), vault.minHolding()]);
-  store("vault", addr("vault"));
+  store("vault:" + chainId, addr("vault"));
   $("vaultInfo").style.whiteSpace = "pre-wrap";
   $("vaultInfo").textContent = [
     `代币 ${taxToken}`, `奖品 NFT ${nft}`, `operator ${operator}`, `开发者 ${developer}`,
@@ -238,7 +243,8 @@ $("addPrize").addEventListener("click", () => act("铸造测试 NFT 并加入奖
 
 for (const id of ["nft", "factory", "vault", "newOperator"]) $(id).addEventListener("input", refreshButtons);
 for (const id of ["developer", "minHolding", "maxPrice", "maxFee"]) $(id).addEventListener("input", updateData);
-for (const id of ["nft", "factory", "vault"]) $(id).value = store(id);
+$("nft").value = store("nft");
+$("ack").addEventListener("change", refreshButtons);
 $("developer").value = DEVELOPER;
 if (window.ethereum?.on) {
   window.ethereum.on("chainChanged", () => location.reload());
