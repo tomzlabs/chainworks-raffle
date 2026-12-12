@@ -82,6 +82,9 @@ Chainworks: OpenSea x BNB，每买到一个就按持仓加权抽给一位持币�
 - 合约里的价格上限由机器人自动跟着地板价走：地板价高过上限就调到「地板价 + 5%」，地板价跌到上限一半以下也会调回来
 - 可选的 `CEILING_BNB`：不管地板价多少，单个超过这个数就不买
 - 用法：`cd bot && npm install`，把 `env.example` 复制成 `.env` 填好，`npm run buyback`。默认 `DRY_RUN=1` 只打印不发交易
+- 不想自己开机器：`.github/workflows/buyback.yml` 让 GitHub 每 10 分钟跑一次。在仓库 Settings → Secrets and variables → Actions 里填
+  Secrets `OPENSEA_API_KEY`、`OPERATOR_PRIVATE_KEY`，Variables `VAULT`、`DRY_RUN`（填 `0` 才真买）。没填 `VAULT` 之前它不会运行。
+  私有仓库每月免费额度约 2000 分钟，每 10 分钟一次大约要 4300 分钟，不够；仓库公开则不限
 - `.env` 里有 OpenSea 接口密钥和 operator 私钥，只放在跑机器人的机器上，不进仓库、不进网页、不要发给任何人。
   operator 用一个专门的新钱包，里面只放 gas 钱
 - 12 个测试（先在 `contracts/` 里 `npm install && npm run build`，再在 `bot/` 里 `npm test`），在本地链加一个假的 OpenSea 接口上跑：

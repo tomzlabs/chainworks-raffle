@@ -21,6 +21,7 @@ const interval = Number(env("INTERVAL_SECONDS", "60")) * 1000;
 
 await bot.checkOperator();
 log(`buyback bot for vault ${bot.vault.target}, operator ${wallet.address}${dryRun ? ", dry run" : ""}`);
+const once = process.env.RUN_ONCE === "1"; // one check and exit, for scheduled runners
 for (;;) {
   try {
     const r = await bot.tick();
@@ -30,6 +31,10 @@ for (;;) {
     else if (r.action === "dry-run") log(`would buy #${r.tokenId} for ${formatEther(r.valueWei)} BNB [dry run, nothing sent]`);
     else if (r.action === "bought") log(`bought #${r.tokenId} for ${formatEther(r.valueWei)} BNB, tx ${r.hash}`);
     else log(`nothing bought this time: ${r.skipped.length} listing(s) could not be bought`);
-  } catch (error) { log("error:", error?.shortMessage ?? error?.message ?? error); }
+  } catch (error) {
+    log("error:", error?.shortMessage ?? error?.message ?? error);
+    if (once) process.exit(1);
+  }
+  if (once) break;
   await new Promise((resolve) => setTimeout(resolve, interval));
 }

@@ -1,0 +1,44 @@
+name: Buyback bot
+
+# Checks every 10 minutes whether the vault can buy the cheapest listing, and buys it.
+# Does nothing until the repository variable VAULT is set.
+#
+# Settings → Secrets and variables → Actions:
+#   Secrets:   OPENSEA_API_KEY, OPERATOR_PRIVATE_KEY
+#   Variables: VAULT (vault address), DRY_RUN ("0" to really buy; anything else only prints),
+#              optional RPC_URL, CEILING_BNB
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: buyback
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  buyback:
+    if: ${{ vars.VAULT != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: bot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --omit=dev
+      - run: node buyback.mjs
+        env:
+          RUN_ONCE: "1"
+          OPENSEA_API_KEY: ${{ secrets.OPENSEA_API_KEY }}
+          OPERATOR_PRIVATE_KEY: ${{ secrets.OPERATOR_PRIVATE_KEY }}
+          VAULT: ${{ vars.VAULT }}
+          RPC_URL: ${{ vars.RPC_URL || 'https://bsc-dataseed.binance.org' }}
+          CEILING_BNB: ${{ vars.CEILING_BNB }}
+          DRY_RUN: ${{ vars.DRY_RUN || '1' }}
