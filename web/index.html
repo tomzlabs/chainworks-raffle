@@ -42,6 +42,8 @@
   .ca span { grid-column: 1 / -1; color: var(--ash); font-size: 13px; letter-spacing: .06em; }
   .ca b { font-weight: 400; font-size: 15px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
   .ca button { padding: 10px 14px; font-size: 13px; }
+  .when { margin: 18px 0 0; font-size: 15px; color: var(--bone); min-height: 26px; font-variant-numeric: tabular-nums; }
+  .when b { font-weight: 400; color: var(--ember); }
   .msg { min-height: 22px; margin-top: 16px; font-size: 14px; color: var(--ember); overflow-wrap: anywhere; }
   .msg.ok { color: var(--fog); }
 
@@ -144,6 +146,7 @@
       <div class="cta">
         <button id="draw" class="solid" type="button" data-i18n="draw" disabled></button>
       </div>
+      <p id="when" class="when"></p>
       <div id="msg" class="msg" role="status"></div>
     </div>
 
@@ -276,6 +279,9 @@ const RECORDS = 12; // rows shown in each record list; the contract keeps all of
 const TEXT = {
   zh: {
     pending: "金库合约会在代币发行时创建，发行后这里自动显示链上的真实数据。",
+    whenReview: "本轮开奖时间 {time}，还有 {left}", whenReady: "公示期已结束，现在任何人都可以点「发起抽奖」",
+    whenRandom: "已发起抽奖，正在等 Chainlink 返回随机数，通常一两分钟", whenClaim: "中奖号码已开出，奖品正在发给中奖地址",
+    whenNext: "有奖品待抽，下一轮快照会在十分钟内提交，提交后公示 30 分钟再开奖", minutes: "{m} 分 {s} 秒",
     caLabel: "官方合约地址（CA）", caSoon: "代币发行后在这里公布", copy: "复制", copied: "已复制",
     brand: "CHAINWORKS 抽奖金库", connect: "连接钱包", demo: "示例数据：合约地址还没有填写，下面的内容仅用于展示页面效果。",
     h1: "幕布之下，<br>是你的下一件奖品", lede: "每一笔交易税都进入金库：九成用来回购 Chainworks: OpenSea x BNB，每买到一个，就按持仓加权抽给一位持币人；一成归开发者。",
@@ -304,6 +310,9 @@ const TEXT = {
   },
   en: {
     pending: "The vault contract is created when the token launches. Live on-chain data will appear here once it has.",
+    whenReview: "This round draws at {time}, in {left}", whenReady: "The review period is over. Anyone can start the draw now.",
+    whenRandom: "Draw started. Waiting for Chainlink's random number, usually a minute or two.", whenClaim: "The winning ticket is drawn. The prize is on its way to the winner.",
+    whenNext: "A prize is waiting. The next snapshot is committed within ten minutes, then reviewed for 30 minutes before the draw.", minutes: "{m} min {s} s",
     caLabel: "Official contract address (CA)", caSoon: "Published here when the token launches", copy: "Copy", copied: "Copied",
     brand: "CHAINWORKS RAFFLE VAULT", connect: "Connect wallet", demo: "Sample data: no contract address is configured yet, so this only shows how the page looks.",
     h1: "Under the cloth,<br>your next prize", lede: "Every trade's tax goes to the vault. Nine tenths buys Chainworks: OpenSea x BNB, and each one bought is raffled to a holder, with odds proportional to balance. One tenth goes to the developer.",
@@ -446,6 +455,22 @@ function drawAction(d) {
   if (d.stage === 1 && nowSeconds() >= d.round.committedAt + REVIEW_SECONDS) return "draw";
   if (d.stage === 2 && nowSeconds() >= d.round.requestedAt + STALE_SECONDS) return "redraw";
   return null;
+}
+/** The line under the button saying when this round draws. Runs every second so the countdown moves. */
+function renderWhen() {
+  const d = state.data, el = $("when");
+  if (!d || state.pending) { el.textContent = ""; return; }
+  if (d.stage === 1) {
+    const at = d.round.committedAt + REVIEW_SECONDS, left = at - nowSeconds();
+    if (left <= 0) { el.textContent = t("whenReady"); return; }
+    const time = new Date(at * 1000).toLocaleTimeString(state.lang === "zh" ? "zh-CN" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+    const parts = t("whenReview").replace("{left}", t("minutes").replace("{m}", Math.floor(left / 60)).replace("{s}", left % 60)).split("{time}");
+    const strong = document.createElement("b");
+    strong.textContent = time;
+    el.replaceChildren(parts[0], strong, parts[1] ?? "");
+  } else if (d.stage === 2) el.textContent = t("whenRandom");
+  else if (d.stage === 3) el.textContent = t("whenClaim");
+  else el.textContent = d.prizes.length ? t("whenNext") : "";
 }
 function stageText(d) {
   if (d.stage === 1) return drawAction(d) ? t("stage1ready") : t("stage1");
@@ -619,6 +644,7 @@ function render() {
   const action = drawAction(d);
   $("draw").textContent = t(action === "redraw" ? "redraw" : "draw");
   $("draw").disabled = !action || !state.account || state.demo || state.pending;
+  renderWhen();
   const msg = $("msg");
   msg.textContent = state.msg ? t(state.msg.key) + (state.msg.extra ?? "") : "";
   msg.className = "msg" + (state.msg?.ok ? " ok" : "");
@@ -750,6 +776,12 @@ if (window.ethereum?.on) {
 render();
 refresh().catch((error) => { state.msg = { key: "eUnknown", extra: String(error?.shortMessage ?? error?.message ?? error).slice(0, 160) }; render(); });
 setInterval(() => (state.demo ? render() : refresh().catch(() => {})), 15000);
+setInterval(() => {
+  renderWhen();
+  // the button comes alive the second the review period ends, without waiting for the next refresh
+  const action = drawAction(state.data);
+  if (action && $("draw").disabled && state.account && !state.demo && !state.pending) render();
+}, 1000);
 </script>
 </body>
 </html>
