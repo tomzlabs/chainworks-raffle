@@ -7,6 +7,7 @@
  },
  "2": {
   "snapshot": "0x8e7ca1797e473eecc7fa400c5d6fad7dd22e4176388c4e6798841e98c4c9ea2b",
-  "claim": "0x799b34ccbde6f7c5737ed5cac8fab72318d497ae6555ba91f5bdef326c0e9655"
+  "claim": "0x799b34ccbde6f7c5737ed5cac8fab72318d497ae6555ba91f5bdef326c0e9655",
+  "vrf": "0x486e9a23c9f50ede9035c6c6b2724bfc35ed8d1926681dcf358df679572b675c"
  }
 }
