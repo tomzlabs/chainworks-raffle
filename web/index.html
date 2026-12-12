@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chainworks 抽奖金库</title>
+<style>
+  :root {
+    --bg: #070815; --ink: #f4f5ff; --dim: #a3a7c7; --faint: #6d7196;
+    --glass: rgba(255, 255, 255, .055); --glass-hi: rgba(255, 255, 255, .1); --edge: rgba(255, 255, 255, .13);
+    --violet: #8b6cff; --cyan: #38d6ff; --pink: #ff6bd0; --gold: #ffcf5c;
+    --grad: linear-gradient(100deg, #8b6cff 0%, #38d6ff 55%, #7dffcf 100%);
+    --sans: -apple-system, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; color: var(--ink); font: 16px/1.6 var(--sans); min-height: 100vh; overflow-x: hidden; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -2; background:
+      radial-gradient(52vw 52vw at 82% -6%, rgba(139, 108, 255, .5), transparent 62%),
+      radial-gradient(46vw 46vw at -8% 24%, rgba(56, 214, 255, .3), transparent 60%),
+      radial-gradient(50vw 50vw at 62% 108%, rgba(255, 107, 208, .24), transparent 62%), var(--bg); }
+  body::after { content: ""; position: fixed; inset: 0; z-index: -1; opacity: .5;
+    background-image: linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+    background-size: 56px 56px; mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 72%); -webkit-mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 72%); }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+  .frame { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+  .glass { background: var(--glass); border: 1px solid var(--edge); border-radius: 24px; backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 24px 60px rgba(3, 4, 20, .45); }
+
+  button { font: 700 15px/1 var(--sans); cursor: pointer; border-radius: 999px; padding: 15px 26px; color: var(--ink); background: var(--glass-hi); border: 1px solid var(--edge); transition: transform .15s, box-shadow .15s, background .15s; }
+  button:hover:not(:disabled) { transform: translateY(-1px); background: rgba(255, 255, 255, .16); }
+  button.glow { border: 0; color: #070815; background: var(--grad); box-shadow: 0 10px 36px rgba(86, 160, 255, .5); }
+  button.glow:hover:not(:disabled) { background: var(--grad); box-shadow: 0 14px 44px rgba(86, 160, 255, .7); }
+  button.quiet { background: transparent; border-color: transparent; padding: 10px 14px; color: var(--dim); }
+  button:disabled { opacity: .42; cursor: not-allowed; box-shadow: none; }
+
+  .top { position: sticky; top: 14px; z-index: 5; margin-top: 14px; }
+  .top-in { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 18px; border-radius: 999px; }
+  .mark { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 800; font-size: 16px; letter-spacing: -.01em; }
+  .mark i { width: 28px; height: 28px; border-radius: 9px; background: var(--grad); flex: none; box-shadow: 0 0 22px rgba(86, 160, 255, .7); }
+  .mark span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top-tools { display: flex; align-items: center; gap: 4px; flex: none; }
+  .top-tools button.glow { padding: 12px 20px; }
+
+  .hero { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 48px; align-items: center; padding: 64px 0 56px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; background: var(--glass-hi); border: 1px solid var(--edge); font-size: 13px; font-weight: 600; color: var(--dim); }
+  .chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #7dffcf; box-shadow: 0 0 12px #7dffcf; }
+  h1 { margin: 22px 0 0; font-size: clamp(40px, 6.2vw, 82px); line-height: 1.04; font-weight: 900; letter-spacing: -.035em; text-wrap: balance;
+    background: linear-gradient(180deg, #fff 30%, #b9c3ff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { margin: 22px 0 0; color: var(--dim); font-size: clamp(16px, 1.5vw, 19px); max-width: 32em; }
+  .sample { display: inline-block; margin: 18px 0 0; padding: 8px 14px; border-radius: 12px; color: var(--gold); font-size: 13px; background: rgba(255, 207, 92, .1); border: 1px solid rgba(255, 207, 92, .28); }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+  .cta button { padding: 18px 34px; font-size: 16px; }
+  .msg { min-height: 22px; margin-top: 14px; font-size: 14px; color: var(--pink); overflow-wrap: anywhere; }
+  .msg.ok { color: #7dffcf; }
+
+  .stage { position: relative; max-width: 470px; margin: 0 auto; width: 100%; }
+  .stage::before { content: ""; position: absolute; inset: 6% 6% -4%; border-radius: 40px; background: var(--grad); filter: blur(64px); opacity: .55; z-index: -1; }
+  .art { padding: 14px; border-radius: 32px; animation: float 7s ease-in-out infinite; }
+  @keyframes float { 50% { transform: translateY(-12px); } }
+  .art-media { display: block; aspect-ratio: 1; border-radius: 22px; overflow: hidden; background: #0d0f24; }
+  .art-media img, .art-media video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .art-foot { padding: 16px 8px 6px; }
+  .art-note { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0; color: var(--dim); font-size: 14px; }
+  .art-note strong { color: var(--ink); font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+  .art-note b { color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums; }
+  .bar { height: 8px; margin-top: 12px; border-radius: 999px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--grad); box-shadow: 0 0 18px rgba(86, 160, 255, .8); transition: width .9s ease; }
+
+  .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+  .stat { padding: 22px 20px; border-radius: 22px; min-width: 0; }
+  .stat b { display: block; font-size: clamp(22px, 2.5vw, 32px); line-height: 1.15; font-weight: 850; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat:first-child b { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .stat span { color: var(--dim); font-size: 14px; }
+
+  .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin-top: 18px; }
+  .panel { padding: 28px; }
+  h2 { margin: 0 0 18px; font-size: 22px; font-weight: 850; letter-spacing: -.02em; }
+  .pair { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid rgba(255, 255, 255, .08); font-size: 15px; }
+  .pair:last-child { border-bottom: 0; }
+  .pair > span:first-child { color: var(--dim); flex: none; }
+  .pair > span:last-child { text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+  ol.rules { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 14px; }
+  ol.rules li { counter-increment: step; position: relative; padding-left: 46px; color: var(--dim); min-height: 32px; }
+  ol.rules li::before { content: counter(step); position: absolute; left: 0; top: -2px; width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; font-weight: 850; font-size: 15px; color: #070815; background: var(--grad); }
+  ol.rules strong { color: var(--ink); font-weight: 700; }
+
+  section.block { padding-top: 64px; }
+  .sec { font-size: clamp(26px, 3vw, 36px); margin-bottom: 22px; }
+  .vitrine { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+  .piece { display: block; text-decoration: none; padding: 12px; border-radius: 26px; transition: transform .18s, border-color .18s; }
+  .piece:hover { transform: translateY(-5px); border-color: rgba(125, 255, 207, .5); }
+  .piece img, .piece video { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 16px; background: #0d0f24; }
+  .piece .plaque { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 6px 4px; }
+  .piece .name { font-weight: 800; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .piece .state { flex: none; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; color: #7dffcf; background: rgba(125, 255, 207, .12); }
+  .none { color: var(--dim); margin: 0; padding: 28px; border-radius: 22px; background: var(--glass); border: 1px dashed var(--edge); }
+  .rounds { list-style: none; margin: 0; padding: 8px 24px; }
+  .rounds li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+  .rounds li:last-child { border-bottom: 0; }
+  .rounds img, .rounds video { width: 56px; height: 56px; object-fit: cover; border-radius: 14px; background: #0d0f24; }
+  .rounds .what { font-weight: 800; }
+  .rounds .who { color: var(--dim); font-size: 14px; overflow-wrap: anywhere; }
+  .rounds time { color: var(--dim); font-size: 14px; text-align: right; }
+
+  footer { margin-top: 72px; padding: 26px 0 56px; border-top: 1px solid rgba(255, 255, 255, .08); color: var(--faint); font-size: 13px; }
+  footer p { margin: 0 0 6px; max-width: 62em; overflow-wrap: anywhere; }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: minmax(0, 1fr); gap: 40px; padding: 40px 0 44px; }
+    .stage { max-width: 380px; }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat:last-child { grid-column: 1 / -1; }
+    .row2 { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 520px) {
+    .frame { padding: 0 16px; }
+    .cta button { flex: 1 1 100%; }
+    .panel { padding: 22px; }
+    .vitrine { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .piece { padding: 8px; border-radius: 20px; }
+    .piece .plaque { flex-direction: column; align-items: flex-start; gap: 6px; }
+    .rounds { padding: 4px 16px; }
+    .rounds li { grid-template-columns: 48px minmax(0, 1fr); }
+    .rounds img, .rounds video { width: 48px; height: 48px; }
+    .rounds time { grid-column: 2; text-align: left; }
+  }
+  @media (prefers-reduced-motion: reduce) { .art { animation: none; } button, .piece { transition: none; } }
+</style>
+</head>
+<body>
+<div class="frame top">
+  <div class="top-in glass">
+    <div class="mark"><i aria-hidden="true"></i><span data-i18n="brand"></span></div>
+    <div class="top-tools">
+      <button id="lang" class="quiet" type="button">EN</button>
+      <button id="connect" class="glow" type="button" data-i18n="connect"></button>
+    </div>
+  </div>
+</div>
+
+<main class="frame">
+  <div class="hero">
+    <div>
+      <span class="chip" data-i18n="chip"></span>
+      <h1 data-i18n="h1"></h1>
+      <p class="lede" data-i18n="lede"></p>
+      <p id="demoBanner" class="sample" hidden data-i18n="demo"></p>
+      <div class="cta">
+        <button id="register" class="glow" type="button" data-i18n="register" disabled></button>
+        <button id="unregister" type="button" data-i18n="unregister" hidden></button>
+        <button id="draw" type="button" data-i18n="draw" disabled></button>
+      </div>
+      <div id="msg" class="msg" role="status"></div>
+    </div>
+
+    <div class="stage">
+      <div class="art glass">
+        <span id="portholeMedia" class="art-media"></span>
+        <div class="art-foot">
+          <p id="dialNote" class="art-note"></p>
+          <div class="bar" aria-hidden="true"><i id="arc"></i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat glass"><b id="sBalance">–</b><span data-i18n="sBalance"></span></div>
+    <div class="stat glass"><b id="sPrizes">–</b><span data-i18n="sPrizes"></span></div>
+    <div class="stat glass"><b id="sEntrants">–</b><span data-i18n="sEntrants"></span></div>
+    <div class="stat glass"><b id="sRounds">–</b><span data-i18n="sRounds"></span></div>
+    <div class="stat glass"><b id="vSpent">–</b><span data-i18n="rSpent"></span></div>
+  </div>
+
+  <div class="row2">
+    <section class="panel glass">
+      <h2 data-i18n="mineTitle"></h2>
+      <div class="pair"><span data-i18n="rWallet"></span><span id="mWallet">–</span></div>
+      <div class="pair"><span data-i18n="rHolding"></span><span id="mHolding">–</span></div>
+      <div class="pair"><span data-i18n="rNeed"></span><span id="mNeed">–</span></div>
+      <div class="pair"><span data-i18n="rStatus"></span><span id="mStatus">–</span></div>
+    </section>
+    <section class="panel glass">
+      <h2 data-i18n="tabAbout"></h2>
+      <ol class="rules">
+        <li data-i18n-html="how1"></li>
+        <li data-i18n-html="how2"></li>
+        <li data-i18n-html="how3"></li>
+        <li data-i18n-html="how4"></li>
+      </ol>
+    </section>
+  </div>
+
+  <section class="block">
+    <h2 class="sec" data-i18n="tabItems"></h2>
+    <div id="prizes" class="vitrine"></div>
+    <p id="prizesEmpty" class="none" hidden data-i18n="prizeEmpty"></p>
+  </section>
+
+  <section class="block">
+    <h2 class="sec" data-i18n="tabActivity"></h2>
+    <ul id="rounds" class="rounds glass"></ul>
+    <p id="roundsEmpty" class="none" hidden data-i18n="roundsEmpty"></p>
+  </section>
+
+  <section class="block">
+    <h2 class="sec" data-i18n="vaultTitle"></h2>
+    <div class="panel glass">
+      <div class="pair"><span data-i18n="rCap"></span><span id="vCap">–</span></div>
+      <div class="pair"><span data-i18n="rFee"></span><span id="vFee">–</span></div>
+      <div class="pair"><span data-i18n="rPending"></span><span id="vPending">–</span></div>
+      <div class="pair"><span data-i18n="fVault"></span><span id="fVault">–</span></div>
+    </div>
+  </section>
+
+  <footer>
+    <p data-i18n="fNote"></p>
+    <p data-i18n="fIndependent"></p>
+  </footer>
+</main>
+
+<script type="module">
+/* ============================ CONFIG ============================
+ * Fill these in after deployment. While VAULT is empty the page shows sample data. */
+const CONFIG = {
+  VAULT: "",                                             // RaffleVault address
+  CHAIN_ID: 56,                                          // 56 = BNB Chain, 97 = BNB testnet
+  RPC: "https://bsc-dataseed.binance.org",               // public read-only RPC
+  OPENSEA_ITEM: "https://opensea.io/item/bsc/",          // + <nft>/<tokenId>
+  IPFS_GATEWAY: "https://ipfs.io/ipfs/",
+  // The collection's unrevealed artwork: the video, and a still frame of it for thumbnails and as the video poster.
+  // Shown in sample mode and whenever a token's own artwork cannot be read from the chain. Leave "" to use the drawn placeholder.
+  FALLBACK_MEDIA: "https://raw2.seadn.io/bsc/0x54683e1ebcec68a60ad702082ac68338cf8949fa/488690d2d103a1d8870fcaed17fb09/6b488690d2d103a1d8870fcaed17fb09.mp4",
+  FALLBACK_STILL: "https://i2.seadn.io/bsc/0x54683e1ebcec68a60ad702082ac68338cf8949fa/488690d2d103a1d8870fcaed17fb09/6b488690d2d103a1d8870fcaed17fb09.mp4?frame-time=1&w=500",
+  ETHERS: "https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm",
+};
+/* =============================================================== */
+
+const ABI = [
+  "function summary() view returns (uint256 balanceWei, uint256 entrants, uint256 prizeCount, uint256 rounds, uint256 spentWei, bool drawPending)",
+  "function prizes() view returns (uint256[])",
+  "function recentRounds(uint256 limit) view returns (tuple(address winner, uint256 tokenId, uint64 timestamp)[])",
+  "function isRegistered(address) view returns (bool)",
+  "function minHolding() view returns (uint256)",
+  "function maxPriceWei() view returns (uint256)",
+  "function drawFee() view returns (uint256)",
+  "function taxToken() view returns (address)",
+  "function nft() view returns (address)",
+  "function register()",
+  "function unregister()",
+  "function draw() returns (uint256)",
+  "error DrawPending()", "error AlreadyRegistered()", "error NotRegistered()", "error BelowThreshold()",
+  "error NoPrize()", "error NoEntrants()", "error FeeUnavailable()", "error Reentrancy()",
+];
+const ERC20 = ["function balanceOf(address) view returns (uint256)", "function symbol() view returns (string)", "function decimals() view returns (uint8)"];
+const ERC721 = ["function tokenURI(uint256) view returns (string)"];
+
+const TEXT = {
+  zh: {
+    brand: "Chainworks 抽奖金库", connect: "连接钱包", chip: "BNB Chain 上的税收回购抽奖", vaultTitle: "金库信息", demo: "示例数据：合约地址还没有填写，下面的内容仅用于展示页面效果。",
+    h1: "交易税买 NFT，抽给持币的你", lede: "每一笔交易税都进入金库。金库回购 Chainworks: OpenSea x BNB，每买到一个就抽一轮，直接转到中奖的持币地址。",
+    sBalance: "金库余额", sPrizes: "待抽奖品", sEntrants: "已登记地址", sRounds: "已开奖", rSpent: "累计回购",
+    tabItems: "待抽奖品", tabActivity: "开奖记录", tabAbout: "怎么参与",
+    dialNext: "下一件奖品", dialSaving: "距离下一次回购", dialReady: "金库的钱够回购下一件了",
+    mineTitle: "我的参与", rWallet: "钱包", rHolding: "我的持仓", rNeed: "参与门槛", rStatus: "状态",
+    register: "登记参与", unregister: "退出", draw: "发起抽奖",
+    how1: "<strong>登记一次</strong>，之后每一轮自动参与，不用质押、不用再操作。",
+    how2: "开奖时<strong>持仓必须达到门槛</strong>，卖掉就自动失去资格。", how3: "金库每回购到一个 NFT，任何人都能点<strong>发起抽奖</strong>，随机数来自 Chainlink VRF。",
+    how4: "中奖 NFT <strong>直接转到中奖地址</strong>，中过奖还能继续中。",
+    prizeEmpty: "金库正在攒钱回购下一个。", waiting: "等待开奖", rCap: "单个 NFT 回购价上限", rFee: "每轮随机数费用", rPending: "开奖状态",
+    thTime: "时间", thWinner: "中奖地址", thPrize: "奖品", roundsEmpty: "还没有开过奖。",
+    fVault: "金库合约", fNote: "金库里的 BNB 只能用于回购该系列 NFT 和支付随机数费用，任何人都无法提走。抽奖结果由链上随机数决定。",
+    fIndependent: "本站是独立项目，与 OpenSea 及 Chainworks 系列发行方没有关联。",
+    notConnected: "未连接", stIn: "已登记，每轮自动参与", stOut: "未登记", stLow: "持仓不足，暂时不能登记", stInLow: "已登记，但持仓低于门槛，开奖时会被移出",
+    pendingYes: "等待随机数", pendingNo: "空闲", wrongChain: "请把钱包切换到正确的网络。", noWallet: "没有检测到钱包。", sent: "交易已发送，等待确认…", done: "已完成。", rejected: "已取消。",
+    eDrawPending: "正在开奖中，开奖结束后再操作。", eBelowThreshold: "持仓没有达到门槛。", eNoPrize: "现在没有待抽的奖品。", eNoEntrants: "还没有人登记。", eFeeUnavailable: "金库余额不够支付随机数费用。",
+    eAlreadyRegistered: "这个地址已经登记过了。", eNotRegistered: "这个地址还没有登记。", eUnknown: "交易失败：",
+  },
+  en: {
+    brand: "Chainworks Raffle Vault", connect: "Connect wallet", chip: "Tax-funded NFT raffle on BNB Chain", vaultTitle: "Vault details", demo: "Sample data: no contract address is configured yet, so this only shows how the page looks.",
+    h1: "Tax buys the NFTs. Holders win them.", lede: "Every trade's tax goes to the vault. The vault buys Chainworks: OpenSea x BNB, and each one it buys is raffled straight to a holder's address.",
+    sBalance: "Vault balance", sPrizes: "Prizes waiting", sEntrants: "Registered", sRounds: "Rounds drawn", rSpent: "Spent on buybacks",
+    tabItems: "Prizes waiting", tabActivity: "Past rounds", tabAbout: "How to take part",
+    dialNext: "Next prize", dialSaving: "Progress to the next buyback", dialReady: "The vault can afford the next piece",
+    mineTitle: "My entry", rWallet: "Wallet", rHolding: "My holding", rNeed: "Minimum to enter", rStatus: "Status",
+    register: "Register", unregister: "Leave", draw: "Start a draw",
+    how1: "<strong>Register once</strong> and you are in every round. No staking, nothing else to do.",
+    how2: "You must <strong>hold the minimum at draw time</strong>. Sell and you drop out automatically.", how3: "Whenever the vault has bought an NFT, anyone can <strong>start a draw</strong>. Randomness comes from Chainlink VRF.",
+    how4: "The NFT goes <strong>straight to the winner's address</strong>. Winners stay in for later rounds.",
+    prizeEmpty: "The vault is saving up for the next one.", waiting: "Awaiting draw", rCap: "Price cap per NFT", rFee: "Randomness fee per round", rPending: "Draw status",
+    thTime: "Time", thWinner: "Winner", thPrize: "Prize", roundsEmpty: "No rounds yet.",
+    fVault: "Vault contract", fNote: "BNB in the vault can only buy NFTs of this collection and pay the randomness fee. Nobody can withdraw it. Winners are picked by on-chain randomness.",
+    fIndependent: "This is an independent project, not affiliated with OpenSea or the issuer of the Chainworks collection.",
+    notConnected: "Not connected", stIn: "Registered, in every round", stOut: "Not registered", stLow: "Holding below the minimum, cannot register yet", stInLow: "Registered, but below the minimum: you will be removed at the next draw",
+    pendingYes: "Waiting for randomness", pendingNo: "Idle", wrongChain: "Switch your wallet to the right network.", noWallet: "No wallet found.", sent: "Transaction sent, waiting for confirmation…", done: "Done.", rejected: "Cancelled.",
+    eDrawPending: "A draw is in progress. Try again when it settles.", eBelowThreshold: "Your holding is below the minimum.", eNoPrize: "There is no prize waiting right now.", eNoEntrants: "Nobody has registered yet.", eFeeUnavailable: "The vault cannot cover the randomness fee yet.",
+    eAlreadyRegistered: "This address is already registered.", eNotRegistered: "This address is not registered.", eUnknown: "Transaction failed: ",
+  },
+};
+
+// Shown until a token's real image loads, and whenever it cannot be loaded.
+const PLACEHOLDER = "data:image/svg+xml," + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1f6b"/><stop offset="1" stop-color="#0c3a55"/></linearGradient></defs><rect width="200" height="200" fill="url(#g)"/><path d="M100 52l42 48-42 48-42-48z" fill="none" stroke="#9fb4ff" stroke-width="5" stroke-linejoin="round" opacity=".7"/><circle cx="100" cy="100" r="7" fill="#9fb4ff" opacity=".8"/></svg>`);
+
+const $ = (id) => document.getElementById(id);
+const state = { lang: "zh", demo: !CONFIG.VAULT, account: null, data: null, mine: null, msg: null };
+const t = (key) => TEXT[state.lang][key] ?? key;
+const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+
+function fmtUnits(value, decimals, digits = 4) {
+  const base = 10n ** BigInt(decimals);
+  const whole = value / base;
+  const frac = ((value % base) * 10n ** BigInt(digits)) / base;
+  const fracText = frac.toString().padStart(digits, "0").replace(/0+$/, "");
+  return whole.toLocaleString("en-US") + (fracText ? "." + fracText : "");
+}
+
+/* ----------------------------- NFT images -----------------------------
+ * tokenURI -> metadata JSON -> image. Only https, ipfs and inline data are followed. */
+const imageCache = new Map();
+function safeUrl(url, { allowJson = false } = {}) {
+  if (typeof url !== "string") return null;
+  if (url.startsWith("ipfs://")) return CONFIG.IPFS_GATEWAY + url.slice(7).replace(/^ipfs\//, "");
+  if (url.startsWith("https://")) return url;
+  if (url.startsWith("data:image/")) return url;
+  if (allowJson && url.startsWith("data:application/json")) return url;
+  return null;
+}
+async function readMetadata(uri) {
+  if (uri.startsWith("data:application/json")) {
+    const comma = uri.indexOf(",");
+    const body = uri.slice(comma + 1);
+    const text = uri.slice(0, comma).includes(";base64") ? new TextDecoder().decode(Uint8Array.from(atob(body), (c) => c.charCodeAt(0))) : decodeURIComponent(body);
+    return JSON.parse(text);
+  }
+  const response = await fetch(uri, { signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error("metadata " + response.status);
+  return response.json();
+}
+const fallbackMedia = () => safeUrl(CONFIG.FALLBACK_MEDIA) ?? PLACEHOLDER;
+const isVideo = (url) => /\.(mp4|webm|mov)(\?|$)/i.test(url);
+// the still frame to show for a video: known only for the collection's fallback artwork
+const stillOf = (src) => (src === fallbackMedia() && safeUrl(CONFIG.FALLBACK_STILL)) || src;
+function tokenImage(tokenId) {
+  const key = tokenId.toString();
+  if (!imageCache.has(key)) {
+    imageCache.set(key, (async () => {
+      if (state.demo || !nftRead) return fallbackMedia();
+      try {
+        const uri = safeUrl(await nftRead.tokenURI(tokenId), { allowJson: true });
+        if (!uri) return fallbackMedia();
+        const meta = await readMetadata(uri);
+        return safeUrl(meta?.image ?? meta?.image_url ?? meta?.animation_url) ?? fallbackMedia();
+      } catch { return fallbackMedia(); }
+    })());
+  }
+  return imageCache.get(key);
+}
+/** Artwork element. With `animate`, video artwork plays as a silent loop; otherwise (or if the video fails) its still frame is shown. */
+function mediaFor(srcPromise, alt, animate) {
+  const img = document.createElement("img");
+  img.alt = alt;
+  img.loading = "lazy";
+  img.src = PLACEHOLDER;
+  const toVideo = (real) => {
+    const video = document.createElement("video");
+    Object.assign(video, { muted: true, loop: true, autoplay: true, playsInline: true, preload: "auto" });
+    video.setAttribute("muted", "");
+    video.setAttribute("playsinline", "");
+    video.setAttribute("aria-label", alt);
+    const still = stillOf(real);
+    if (still !== real || real.includes("?")) video.poster = still;
+    video.addEventListener("error", () => { video.replaceWith(img); img.src = still; }, { once: true });
+    video.src = real.split("?")[0];
+    img.replaceWith(video);
+  };
+  img.addEventListener("error", () => {
+    const real = img.dataset.real;
+    if (real && isVideo(real) && !img.dataset.triedVideo && img.isConnected) {
+      img.dataset.triedVideo = "1";
+      toVideo(real);
+    } else if (img.src !== PLACEHOLDER) img.src = PLACEHOLDER;
+  });
+  srcPromise.then((src) => {
+    img.dataset.real = src;
+    if (animate && isVideo(src) && img.isConnected) {
+      img.dataset.triedVideo = "1";
+      toVideo(src);
+    } else img.src = stillOf(src);
+  });
+  return img;
+}
+const nftImg = (tokenId, alt, animate = false) => mediaFor(tokenImage(tokenId), alt, animate);
+
+function applyStaticText() {
+  document.documentElement.lang = state.lang;
+  document.title = t("brand");
+  for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
+  // data-i18n-html values come only from the TEXT table above, never from chain or user input
+  for (const el of document.querySelectorAll("[data-i18n-html]")) el.innerHTML = t(el.dataset.i18nHtml);
+  $("lang").textContent = state.lang === "zh" ? "EN" : "中文";
+  $("demoBanner").hidden = !state.demo;
+  if (state.account) $("connect").textContent = short(state.account);
+}
+
+const pieceName = (id) => `Chainworks \u2116${id}`;
+let renderedKey = "";
+function renderLists(d) {
+  // rebuild only when the underlying data changed, so images do not flicker on every refresh
+  const key = [state.lang, d.prizes.join(","), d.recent.map((r) => r.tokenId + ":" + r.timestamp).join(",")].join("|");
+  if (key === renderedKey) return;
+  renderedKey = key;
+
+  const box = $("prizes");
+  box.replaceChildren();
+  $("prizesEmpty").hidden = d.prizes.length > 0;
+  for (const id of d.prizes) {
+    const a = document.createElement("a");
+    a.className = "piece glass";
+    a.href = `${CONFIG.OPENSEA_ITEM}${d.nft}/${id}`;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    const art = nftImg(id, pieceName(id), true);
+    const plaque = document.createElement("div");
+    plaque.className = "plaque";
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = pieceName(id);
+    const tag = document.createElement("span");
+    tag.className = "state";
+    tag.textContent = t("waiting");
+    plaque.append(name, tag);
+    a.append(art, plaque);
+    box.append(a);
+  }
+
+  const list = $("rounds");
+  list.replaceChildren();
+  $("roundsEmpty").hidden = d.recent.length > 0;
+  for (const r of d.recent) {
+    const li = document.createElement("li");
+    const text = document.createElement("div");
+    const what = document.createElement("div");
+    what.className = "what";
+    what.textContent = pieceName(r.tokenId);
+    const who = document.createElement("div");
+    who.className = "who";
+    who.textContent = short(r.winner);
+    who.title = r.winner;
+    text.append(what, who);
+    const when = document.createElement("time");
+    when.textContent = new Date(Number(r.timestamp) * 1000).toLocaleString(state.lang === "zh" ? "zh-CN" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
+    li.append(nftImg(r.tokenId, pieceName(r.tokenId)), text, when);
+    list.append(li);
+  }
+}
+
+/* ------------------------------ hero art ------------------------------ */
+function renderDial(d) {
+  const note = $("dialNote"), media = $("portholeMedia");
+  note.replaceChildren();
+  const label = document.createElement("span");
+  const value = document.createElement(d && d.prizes.length ? "strong" : "b");
+  let fill = 0, token = "collection";
+  if (d && d.prizes.length) {
+    const id = d.prizes[d.prizes.length - 1]; // the vault raffles the most recent purchase first
+    fill = 1;
+    token = id.toString();
+    label.textContent = t("dialNext");
+    value.textContent = pieceName(id);
+  } else if (d) {
+    fill = d.maxPriceWei > 0n ? Math.min(1, Number((d.balanceWei * 1000n) / d.maxPriceWei) / 1000) : 0;
+    label.textContent = fill >= 1 ? t("dialReady") : t("dialSaving");
+    value.textContent = Math.floor(fill * 100) + "%";
+  }
+  if (d) note.append(label, value);
+  if (media.dataset.token !== token) {
+    media.dataset.token = token;
+    if (token === "collection") {
+      // nothing bought yet: show the collection's artwork
+      media.replaceChildren(mediaFor(Promise.resolve(fallbackMedia()), "Chainworks", true));
+    } else media.replaceChildren(nftImg(BigInt(token), pieceName(token), true));
+  }
+  $("arc").style.width = (fill * 100).toFixed(1) + "%";
+}
+
+function render() {
+  applyStaticText();
+  const d = state.data;
+  if (d) {
+    $("sBalance").textContent = fmtUnits(d.balanceWei, 18) + " BNB";
+    $("sPrizes").textContent = d.prizes.length;
+    $("sEntrants").textContent = d.entrants.toString();
+    $("sRounds").textContent = d.rounds.toString();
+    $("vSpent").textContent = fmtUnits(d.spentWei, 18) + " BNB";
+    $("vCap").textContent = fmtUnits(d.maxPriceWei, 18) + " BNB";
+    $("vFee").textContent = d.drawFee == null ? "–" : fmtUnits(d.drawFee, 18, 5) + " BNB";
+    $("vPending").textContent = d.drawPending ? t("pendingYes") : t("pendingNo");
+    $("mNeed").textContent = `${fmtUnits(d.minHolding, d.decimals, 2)} ${d.symbol}`;
+    $("fVault").textContent = CONFIG.VAULT || "–";
+    renderLists(d);
+  }
+  renderDial(d);
+
+  const m = state.mine;
+  $("mWallet").textContent = state.account ? short(state.account) : t("notConnected");
+  $("mHolding").textContent = m && d ? `${fmtUnits(m.balance, d.decimals, 2)} ${d.symbol}` : "–";
+  const enough = !!(m && d && m.balance >= d.minHolding);
+  $("mStatus").textContent = !m ? "–" : m.registered ? (enough ? t("stIn") : t("stInLow")) : enough ? t("stOut") : t("stLow");
+  $("register").hidden = !!m?.registered;
+  $("unregister").hidden = !m?.registered;
+  $("register").disabled = !m || m.registered || !enough || !!d?.drawPending || state.demo;
+  $("unregister").disabled = !!d?.drawPending || state.demo;
+  $("draw").disabled = !d || !state.account || d.prizes.length === 0 || d.entrants === 0n || d.drawPending || state.demo;
+  const msg = $("msg");
+  msg.textContent = state.msg ? t(state.msg.key) + (state.msg.extra ?? "") : "";
+  msg.className = "msg" + (state.msg?.ok ? " ok" : "");
+}
+
+function demoData() {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    balanceWei: 412300000000000000n, entrants: 318n, rounds: 3n, spentWei: 301000000000000000n, drawPending: false,
+    prizes: [2817n, 941n], minHolding: 100000n * 10n ** 18n, maxPriceWei: 150000000000000000n, drawFee: 480000000000000n,
+    symbol: "TOKEN", decimals: 18, nft: "0x54683e1ebcec68a60ad702082ac68338cf8949fa",
+    recent: [
+      { winner: "0x8ba1f109551bD432803012645Ac136ddd64DBA72", tokenId: 1904n, timestamp: BigInt(now - 3600 * 5) },
+      { winner: "0x2546BcD3c84621e976D8185a91A922aE77ECEc30", tokenId: 377n, timestamp: BigInt(now - 3600 * 29) },
+      { winner: "0xbDA5747bFD65F08deb54cb465eB87D40e51B197E", tokenId: 3051n, timestamp: BigInt(now - 3600 * 70) },
+    ],
+  };
+}
+
+let lib, reader, vaultRead, tokenRead, nftRead, staticInfo;
+async function ensureLib() {
+  if (!lib) {
+    lib = await import(CONFIG.ETHERS);
+    reader = new lib.JsonRpcProvider(CONFIG.RPC, CONFIG.CHAIN_ID, { staticNetwork: true });
+    vaultRead = new lib.Contract(CONFIG.VAULT, ABI, reader);
+  }
+  return lib;
+}
+
+async function refresh() {
+  if (state.demo) {
+    state.data = demoData();
+    state.mine = state.account ? { balance: 0n, registered: false } : null;
+    return render();
+  }
+  await ensureLib();
+  if (!staticInfo) {
+    const [taxToken, nft, minHolding] = await Promise.all([vaultRead.taxToken(), vaultRead.nft(), vaultRead.minHolding()]);
+    tokenRead = new lib.Contract(taxToken, ERC20, reader);
+    nftRead = new lib.Contract(nft, ERC721, reader);
+    const [symbol, decimals] = await Promise.all([tokenRead.symbol().catch(() => "TOKEN"), tokenRead.decimals().catch(() => 18n)]);
+    staticInfo = { nft, minHolding, symbol, decimals: Number(decimals) };
+  }
+  const [s, prizes, recent, maxPriceWei, drawFee] = await Promise.all([
+    vaultRead.summary(), vaultRead.prizes(), vaultRead.recentRounds(20), vaultRead.maxPriceWei(), vaultRead.drawFee().catch(() => null),
+  ]);
+  state.data = {
+    ...staticInfo, balanceWei: s.balanceWei, entrants: s.entrants, rounds: s.rounds, spentWei: s.spentWei, drawPending: s.drawPending,
+    prizes: [...prizes], recent: recent.map((r) => ({ winner: r.winner, tokenId: r.tokenId, timestamp: r.timestamp })), maxPriceWei, drawFee,
+  };
+  if (state.account) {
+    const [balance, registered] = await Promise.all([tokenRead.balanceOf(state.account), vaultRead.isRegistered(state.account)]);
+    state.mine = { balance, registered };
+  } else state.mine = null;
+  render();
+}
+
+async function connect() {
+  if (!window.ethereum) { state.msg = { key: "noWallet" }; return render(); }
+  try {
+    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+    state.account = accounts[0] ?? null;
+    state.msg = null;
+    await refresh();
+  } catch { state.msg = { key: "rejected" }; render(); }
+}
+
+async function send(method) {
+  if (state.demo || !state.account) return;
+  try {
+    await ensureLib();
+    const wallet = new lib.BrowserProvider(window.ethereum);
+    if (Number((await wallet.getNetwork()).chainId) !== CONFIG.CHAIN_ID) {
+      try { await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x" + CONFIG.CHAIN_ID.toString(16) }] }); }
+      catch { state.msg = { key: "wrongChain" }; return render(); }
+    }
+    const signer = await new lib.BrowserProvider(window.ethereum).getSigner();
+    const vault = new lib.Contract(CONFIG.VAULT, ABI, signer);
+    const tx = await vault[method]();
+    state.msg = { key: "sent", ok: true };
+    render();
+    await tx.wait();
+    state.msg = { key: "done", ok: true };
+  } catch (error) {
+    if (error?.code === "ACTION_REJECTED") state.msg = { key: "rejected" };
+    else {
+      let name = error?.revert?.name;
+      if (!name) {
+        // some wallets hide the revert reason: replay the call read-only to recover it
+        try { await vaultRead[method].staticCall({ from: state.account }); } catch (replay) { name = replay?.revert?.name; }
+      }
+      const key = name ? "e" + name : null;
+      state.msg = key && TEXT.zh[key] ? { key } : { key: "eUnknown", extra: String(error?.shortMessage ?? error?.message ?? error).slice(0, 160) };
+    }
+  }
+  await refresh().catch(() => render());
+}
+
+$("lang").addEventListener("click", () => { state.lang = state.lang === "zh" ? "en" : "zh"; render(); });
+$("connect").addEventListener("click", connect);
+$("register").addEventListener("click", () => send("register"));
+$("unregister").addEventListener("click", () => send("unregister"));
+$("draw").addEventListener("click", () => send("draw"));
+if (window.ethereum?.on) {
+  window.ethereum.on("accountsChanged", (accounts) => { state.account = accounts[0] ?? null; state.msg = null; refresh().catch(() => render()); });
+  window.ethereum.on("chainChanged", () => refresh().catch(() => render()));
+}
+
+render();
+refresh().catch((error) => { state.msg = { key: "eUnknown", extra: String(error?.shortMessage ?? error?.message ?? error).slice(0, 160) }; render(); });
+if (!state.demo) setInterval(() => refresh().catch(() => {}), 15000);
+</script>
+</body>
+</html>
