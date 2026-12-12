@@ -5,6 +5,8 @@
   "scripts": {
     "buyback": "node --env-file=.env buyback.mjs",
     "keeper": "node --env-file=.env keeper.mjs",
+    "checkkey": "node --env-file=.env key.mjs",
+    "newkey": "node key.mjs new",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
