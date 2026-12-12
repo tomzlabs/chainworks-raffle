@@ -36,23 +36,40 @@ const bot = makeRoundBot({
 const interval = Number(env("INTERVAL_SECONDS", "60")) * 1000;
 const once = process.env.RUN_ONCE === "1";
 
+const describe = (r) => ({
+  idle: "no prize waiting", "no-holders": "nobody holds the minimum, no snapshot taken",
+  committed: `round ${r.round}: snapshot of ${r.holders} holders at block ${r.block} committed`,
+  review: `round ${r.round}: snapshot in review, ${r.secondsLeft}s left`, drawn: `round ${r.round}: randomness requested`,
+  waiting: `round ${r.round}: waiting for randomness`, redrawn: `round ${r.round}: randomness requested again`,
+  claimed: `round ${r.round}: #${r.tokenId} delivered to ${r.winner}`,
+}[r.action]);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 await bot.checkOperator();
 log(`round keeper for vault ${bot.vault.target}, operator ${wallet.address}`);
-for (;;) {
-  try {
-    const r = await bot.tick();
-    const text = {
-      idle: "no prize waiting", "no-holders": "nobody holds the minimum, no snapshot taken",
-      committed: `round ${r.round}: snapshot of ${r.holders} holders at block ${r.block} committed`,
-      review: `round ${r.round}: snapshot in review`, drawn: `round ${r.round}: randomness requested`,
-      waiting: `round ${r.round}: waiting for randomness`, redrawn: `round ${r.round}: randomness requested again`,
-      claimed: `round ${r.round}: #${r.tokenId} delivered to ${r.winner}`,
-    }[r.action];
-    log(text);
-  } catch (error) {
-    log("error:", explain(error));
-    if (once) process.exit(1);
+
+if (once) {
+  // A scheduled run: keep stepping the round for a few minutes instead of doing one step and leaving,
+  // so a draw is requested the moment review ends, the prize goes out as soon as randomness arrives,
+  // and the next round's snapshot follows straight after.
+  const deadline = Date.now() + Number(env("RUN_SECONDS", "420")) * 1000;
+  const waitNear = Number(env("WAIT_FOR_REVIEW_SECONDS", "300")); // stay and wait if the review ends within this long
+  let failed = false;
+  while (Date.now() < deadline) {
+    let r;
+    try { r = await bot.tick(); } catch (error) { log("error:", explain(error)); failed = true; break; }
+    log(describe(r));
+    if (r.action === "idle" || r.action === "no-holders" || r.action === "committed") break; // nothing more to do for a while
+    if (r.action === "review") {
+      if (r.secondsLeft > waitNear || Date.now() + (r.secondsLeft + 5) * 1000 > deadline) break;
+      await sleep((r.secondsLeft + 3) * 1000);
+    } else if (r.action === "claimed") continue; // straight on to the next round's snapshot
+    else await sleep(10000); // drawn / redrawn / waiting: check again shortly for the random number
   }
-  if (once) break;
-  await new Promise((resolve) => setTimeout(resolve, interval));
+  process.exit(failed ? 1 : 0);
+}
+
+for (;;) {
+  try { log(describe(await bot.tick())); } catch (error) { log("error:", explain(error)); }
+  await sleep(interval);
 }

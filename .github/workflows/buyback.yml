@@ -1,6 +1,6 @@
 name: Vault bots
 
-# Every 10 minutes: buy the cheapest listing if the vault can pay for it, then move the raffle round along
+# Every 5 minutes: buy the cheapest listing if the vault can pay for it, then move the raffle round along
 # (holder snapshot -> draw -> deliver the prize) and pay out the developer share.
 # Does nothing until the repository variable VAULT is set.
 #
@@ -11,7 +11,7 @@ name: Vault bots
 #              optional EXCLUDE, EXCLUDE_CONTRACTS, CEILING_BNB, PAY_DEVELOPER_ABOVE_BNB
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 concurrency:
@@ -25,7 +25,7 @@ jobs:
   bots:
     if: ${{ vars.VAULT != '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     defaults:
       run:
         working-directory: bot

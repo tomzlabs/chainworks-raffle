@@ -144,7 +144,8 @@ export function makeRoundBot({ wallet, vaultAddress, dataDir, dataUrl, startBloc
       return { action: "committed", round: number + 1, block: taken.block, holders: taken.holders, done };
     }
     if (stage === 1) {
-      if (now < Number(round.committedAt) + REVIEW_SECONDS) return { action: "review", round: number, done };
+      const drawAt = Number(round.committedAt) + REVIEW_SECONDS;
+      if (now < drawAt) return { action: "review", round: number, secondsLeft: drawAt - now, done };
       await (await vault.draw()).wait();
       return { action: "drawn", round: number, done };
     }
