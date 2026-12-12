@@ -55,21 +55,20 @@ if (process.env.VOID_ROUND) {
 }
 
 if (once) {
-  // A scheduled run: keep stepping the round for a few minutes instead of doing one step and leaving,
-  // so a draw is requested the moment review ends, the prize goes out as soon as randomness arrives,
-  // and the next round's snapshot follows straight after.
+  // One run stays with the round: it waits out the review, requests the draw the moment it ends, sends the prize
+  // as soon as randomness arrives and commits the next round's snapshot straight after. Then it ends, and the
+  // workflow starts the next run.
   const deadline = Date.now() + Number(env("RUN_SECONDS", "420")) * 1000;
-  const waitNear = Number(env("WAIT_FOR_REVIEW_SECONDS", "300")); // stay and wait if the review ends within this long
   let failed = false;
   while (Date.now() < deadline) {
     let r;
     try { r = await bot.tick(); } catch (error) { log("error:", explain(error)); failed = true; break; }
     log(describe(r));
-    if (r.action === "idle" || r.action === "no-holders" || r.action === "committed") break; // nothing more to do for a while
+    if (r.action === "idle" || r.action === "no-holders") { await sleep(Number(env("IDLE_SECONDS", "120")) * 1000); break; } // let the buyback step run again
     if (r.action === "review") {
-      if (r.secondsLeft > waitNear || Date.now() + (r.secondsLeft + 5) * 1000 > deadline) break;
+      if (Date.now() + (r.secondsLeft + 5) * 1000 > deadline) break; // the next run will be there when the review ends
       await sleep((r.secondsLeft + 3) * 1000);
-    } else if (r.action === "claimed") continue; // straight on to the next round's snapshot
+    } else if (r.action === "claimed" || r.action === "committed") continue; // straight on: next snapshot, or wait out its review
     else await sleep(10000); // drawn / redrawn / waiting: check again shortly for the random number
   }
   process.exit(failed ? 1 : 0);

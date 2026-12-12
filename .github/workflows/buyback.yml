@@ -1,7 +1,9 @@
 name: Vault bots
 
-# Every 5 minutes: buy the cheapest listing if the vault can pay for it, then move the raffle round along
-# (holder snapshot -> draw -> deliver the prize) and pay out the developer share.
+# Buy the cheapest listing if the vault can pay for it, then stay with the raffle round (holder snapshot -> wait out the
+# review -> draw -> deliver the prize -> next snapshot) and pay out the developer share. Each run starts the next one
+# when it ends, so the bots keep going without relying on GitHub's schedule; the schedule below only restarts the
+# chain if it ever stops. Set the repository variable CHAIN_RUNS to 0 to stop the chain.
 # Does nothing until the repository variable VAULT is set.
 #
 # Settings -> Secrets and variables -> Actions:
@@ -25,12 +27,13 @@ concurrency:
 
 permissions:
   contents: write # the keeper publishes each holder snapshot under web/snapshots/
+  actions: write # each run starts the next one
 
 jobs:
   bots:
     if: ${{ vars.VAULT != '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: bot
@@ -65,3 +68,12 @@ jobs:
           PAY_DEVELOPER_ABOVE_BNB: ${{ vars.PAY_DEVELOPER_ABOVE_BNB || '0.05' }}
           PUBLISH_GIT: "1"
           VOID_ROUND: ${{ inputs.void_round }}
+          RUN_SECONDS: "1900" # a little over one review period, so a run that commits a snapshot also draws it
+      - name: Start the next run
+        if: ${{ always() && vars.CHAIN_RUNS != '0' }}
+        working-directory: .
+        run: |
+          sleep 20 # never a tight loop, even if every step failed
+          gh workflow run buyback.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
