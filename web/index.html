@@ -38,6 +38,10 @@
   .lede { margin: 26px 0 0; color: var(--ash); font-size: 17px; max-width: 30em; }
   .sample { margin: 22px 0 0; color: var(--ember); font-size: 13px; max-width: 32em; }
   .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 40px; }
+  .ca { margin: 30px 0 0; padding: 14px 0; border-top: 1px solid var(--seam); border-bottom: 1px solid var(--seam); max-width: 34em; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; }
+  .ca span { grid-column: 1 / -1; color: var(--ash); font-size: 13px; letter-spacing: .06em; }
+  .ca b { font-weight: 400; font-size: 15px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .ca button { padding: 10px 14px; font-size: 13px; }
   .msg { min-height: 22px; margin-top: 16px; font-size: 14px; color: var(--ember); overflow-wrap: anywhere; }
   .msg.ok { color: var(--fog); }
 
@@ -131,6 +135,11 @@
     <div class="hero-copy">
       <h1 data-i18n-html="h1"></h1>
       <p class="lede" data-i18n="lede"></p>
+      <div class="ca">
+        <span data-i18n="caLabel"></span>
+        <b id="ca">–</b>
+        <button id="copyCa" type="button" data-i18n="copy" disabled></button>
+      </div>
       <p id="demoBanner" class="sample" hidden data-i18n="demo"></p>
       <div class="cta">
         <button id="draw" class="solid" type="button" data-i18n="draw" disabled></button>
@@ -267,6 +276,7 @@ const RECORDS = 12; // rows shown in each record list; the contract keeps all of
 const TEXT = {
   zh: {
     pending: "金库合约会在代币发行时创建，发行后这里自动显示链上的真实数据。",
+    caLabel: "官方合约地址（CA）", caSoon: "代币发行后在这里公布", copy: "复制", copied: "已复制",
     brand: "CHAINWORKS 抽奖金库", connect: "连接钱包", demo: "示例数据：合约地址还没有填写，下面的内容仅用于展示页面效果。",
     h1: "幕布之下，<br>是你的下一件奖品", lede: "每一笔交易税都进入金库：九成用来回购 Chainworks: OpenSea x BNB，每买到一个，就按持仓加权抽给一位持币人；一成归开发者。",
     sBalance: "回购资金池", sPrizes: "待抽奖品", sStage: "本轮状态", sRounds: "已开奖", rSpent: "累计回购",
@@ -294,6 +304,7 @@ const TEXT = {
   },
   en: {
     pending: "The vault contract is created when the token launches. Live on-chain data will appear here once it has.",
+    caLabel: "Official contract address (CA)", caSoon: "Published here when the token launches", copy: "Copy", copied: "Copied",
     brand: "CHAINWORKS RAFFLE VAULT", connect: "Connect wallet", demo: "Sample data: no contract address is configured yet, so this only shows how the page looks.",
     h1: "Under the cloth,<br>your next prize", lede: "Every trade's tax goes to the vault. Nine tenths buys Chainworks: OpenSea x BNB, and each one bought is raffled to a holder, with odds proportional to balance. One tenth goes to the developer.",
     sBalance: "Buyback pool", sPrizes: "Prizes waiting", sStage: "This round", sRounds: "Rounds won", rSpent: "Spent on buybacks",
@@ -574,6 +585,11 @@ function renderDial(d) {
 function render() {
   applyStaticText();
   const d = state.data;
+  // the token address is read from the vault itself, so it cannot be mistyped here
+  const ca = d?.token ?? null;
+  $("ca").textContent = ca ?? t("caSoon");
+  $("copyCa").disabled = !ca;
+  if (state.copied) $("copyCa").textContent = t("copied");
   if (d) {
     $("sBalance").textContent = fmtUnits(d.balanceWei, 18) + " BNB";
     $("sPrizes").textContent = d.prizes.length + (d.stage !== 0 ? 1 : 0);
@@ -625,7 +641,7 @@ function demoData() {
   return {
     balanceWei: 426800000000000000n, results: 3n, spentWei: m(301), stage: 1, round: rounds[0], rounds, roundCount: 5,
     prizes: [2817n], minHolding: E, maxPriceWei: m(150), maxDrawFeeWei: m(5),
-    symbol: "TOKEN", decimals: 18, nft: "0x54683e1ebcec68a60ad702082ac68338cf8949fa",
+    symbol: "TOKEN", decimals: 18, nft: "0x54683e1ebcec68a60ad702082ac68338cf8949fa", token: null,
     buys: [[941n, 70, 2], [2817n, 64, 9], [1904n, 58, 20], [377n, 55, 40], [3051n, 54, 90]].map(([tokenId, price, hoursAgo]) => ({ tokenId, paidWei: m(price), timestamp: now - hoursAgo * 3600 })),
     buyCount: 5, fin: { received: m(812), devPaid: m(60), devOwed: 21200000000000000n },
     developer: "0x37953E3F9775e20BA227a8f22C876b7cCEE20c52",
@@ -657,7 +673,7 @@ async function refresh() {
     tokenRead = new lib.Contract(taxToken, ERC20, reader);
     nftRead = new lib.Contract(nft, ERC721, reader);
     const [symbol, decimals] = await Promise.all([tokenRead.symbol().catch(() => "TOKEN"), tokenRead.decimals().catch(() => 18n)]);
-    staticInfo = { nft, minHolding, symbol, decimals: Number(decimals) };
+    staticInfo = { token: taxToken, nft, minHolding, symbol, decimals: Number(decimals) };
   }
   const [s, round, prizes, rounds, buys, roundCount, buyCount, fin, developer, maxPriceWei, maxDrawFeeWei] = await Promise.all([
     vaultRead.summary(), vaultRead.currentRound(), vaultRead.prizes(), vaultRead.recentRounds(RECORDS), vaultRead.recentPurchases(RECORDS),
@@ -721,6 +737,11 @@ async function startDraw() {
 $("lang").addEventListener("click", () => { state.lang = state.lang === "zh" ? "en" : "zh"; render(); });
 $("connect").addEventListener("click", connect);
 $("draw").addEventListener("click", startDraw);
+$("copyCa").addEventListener("click", async () => {
+  const ca = state.data?.token;
+  if (!ca) return;
+  try { await navigator.clipboard.writeText(ca); state.copied = true; render(); setTimeout(() => { state.copied = false; render(); }, 1600); } catch { /* the address is on screen to select by hand */ }
+});
 if (window.ethereum?.on) {
   window.ethereum.on("accountsChanged", (accounts) => { state.account = accounts[0] ?? null; state.msg = null; refresh().catch(() => render()); });
   window.ethereum.on("chainChanged", () => refresh().catch(() => render()));
