@@ -48,7 +48,7 @@ export async function scanHolders({ provider, token, fromBlock, toBlock, known, 
 }
 
 /** balanceOf for each holder as of `block`. */
-export async function balancesAt({ provider, token, holders, block, batch = 25 }) {
+export async function balancesAt({ provider, token, holders, block, batch = 10 }) {
   const contract = new Contract(token, TOKEN_ABI, provider);
   const out = [];
   for (let i = 0; i < holders.length; i += batch) {
@@ -66,11 +66,12 @@ export async function balancesAt({ provider, token, holders, block, batch = 25 }
  * @param startBlock the token's creation block (first run only; later runs continue from holders.json)
  * @param exclude addresses left out of every snapshot (liquidity pools, lockers, team wallets...)
  * @param excludeContracts also leave out every address that has code (pools, routers, lockers)
+ * @param logProvider provider used only for eth_getLogs (many public nodes refuse it); defaults to the wallet's
  * @param confirmations how many blocks behind the head the snapshot block is taken
  * @param payDeveloperAboveWei pay out the developer share once it reaches this (null = never from here)
  * @param publish async hook called with the snapshot file's path after it is written and before the commit transaction is sent
  */
-export function makeRoundBot({ wallet, vaultAddress, dataDir, dataUrl, startBlock, exclude = [], excludeContracts = true, confirmations = 15, chunk = 5000, payDeveloperAboveWei = null, publish = async () => {}, log = () => {} }) {
+export function makeRoundBot({ wallet, vaultAddress, dataDir, dataUrl, startBlock, exclude = [], excludeContracts = true, logProvider = null, confirmations = 15, chunk = 5000, payDeveloperAboveWei = null, publish = async () => {}, log = () => {} }) {
   const provider = wallet.provider;
   const vault = new Contract(vaultAddress, VAULT_ABI, wallet);
   const roundFile = (n) => join(dataDir, `round-${n}.json`);
@@ -91,7 +92,7 @@ export function makeRoundBot({ wallet, vaultAddress, dataDir, dataUrl, startBloc
     if (!cache && !(startBlock >= 0)) throw new Error("TOKEN_START_BLOCK is needed for the first snapshot");
     const known = new Set(cache?.holders ?? []);
     const from = cache ? cache.scannedTo + 1 : startBlock;
-    await scanHolders({ provider, token, fromBlock: from, toBlock: block, known, chunk });
+    await scanHolders({ provider: logProvider ?? provider, token, fromBlock: from, toBlock: block, known, chunk });
     const holders = [...known].sort();
     writeFileSync(holdersFile, JSON.stringify({ token, scannedTo: block, holders }));
 

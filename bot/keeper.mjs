@@ -14,17 +14,20 @@ const log = (...parts) => console.log(new Date().toISOString(), ...parts);
 const wallet = new Wallet(env("OPERATOR_PRIVATE_KEY"), new JsonRpcProvider(env("RPC_URL"), undefined, { batchMaxCount: 1 }));
 const dataDir = env("SNAPSHOT_DIR", fileURLToPath(new URL("../web/snapshots", import.meta.url)));
 const git = (...args) => execFileSync("git", args, { stdio: "inherit" });
+// Transfer logs come from a node that serves eth_getLogs; everything else, including sending, goes through RPC_URL
+const logProvider = new JsonRpcProvider(env("LOGS_RPC_URL", "https://bsc-rpc.publicnode.com"), undefined, { batchMaxCount: 1 });
 const bot = makeRoundBot({
   wallet, vaultAddress: env("VAULT"), dataDir, dataUrl: env("SNAPSHOT_URL", "https://chainworks-raffle-web.vercel.app/snapshots"),
   startBlock: process.env.TOKEN_START_BLOCK ? Number(process.env.TOKEN_START_BLOCK) : undefined,
   exclude: (process.env.EXCLUDE ?? "").split(",").map((a) => a.trim()).filter(Boolean),
   excludeContracts: process.env.EXCLUDE_CONTRACTS !== "0",
-  chunk: Number(env("LOG_CHUNK_BLOCKS", "5000")),
+  chunk: Number(env("LOG_CHUNK_BLOCKS", "5000")), logProvider,
   payDeveloperAboveWei: process.env.PAY_DEVELOPER_ABOVE_BNB ? parseEther(process.env.PAY_DEVELOPER_ABOVE_BNB) : null,
   // PUBLISH_GIT=1: push the snapshot file to the repository (the site serves it) before committing it on chain
   publish: async () => {
     if (process.env.PUBLISH_GIT !== "1") return;
     git("add", dataDir);
+    if (!execFileSync("git", ["status", "--porcelain", dataDir]).toString().trim()) return; // already published
     git("commit", "-m", "Publish holder snapshot");
     git("push");
   },

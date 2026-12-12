@@ -77,7 +77,8 @@ Chainworks: OpenSea x BNB，每买到一个就按持仓加权抽给一位持币�
 - 代币 BSC Chainworks Strategy（CHAINWORKS）：`0x4c605a0a12cfc69462769a3047add5e15e2e7777`，3% 买卖税，全部进金库
 - 金库 `RaffleVault`：`0x980A84dE55d667aEA4dE706dAEA8ECacc8620F5b`，创建于区块 138884491（`TOKEN_START_BLOCK`）。
   链上读回：开发者 `0x37953E3F9775e20BA227a8f22C876b7cCEE20c52`，最小持仓 100,000 个代币，回购价上限 0.15 BNB，随机数费用上限 0.002 BNB
-- 机器人用的节点要支持 `eth_getLogs`：`bsc-dataseed.binance.org` 不支持，`bsc-rpc.publicnode.com` 可以（定时任务默认用它）
+- 机器人用两个节点：发交易和普通读取走 `RPC_URL`（默认 `bsc-dataseed.binance.org`，它不支持 `eth_getLogs`）；
+  拍快照读转账日志走 `LOGS_RPC_URL`（默认 `bsc-rpc.publicnode.com`，它在 GitHub 的机器上发交易会被 403 拒绝）
 
 ## 在区块浏览器上验证源码
 
