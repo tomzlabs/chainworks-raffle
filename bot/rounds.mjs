@@ -120,6 +120,14 @@ export function makeRoundBot({ wallet, vaultAddress, dataDir, dataUrl, startBloc
     return { snapshot, block, file, holders: counted.length };
   }
 
+  // The VRF fee is computed from the transaction's own gas price. A gas estimate or simulation runs with gas price 0,
+  // sees a fee of 0 and reverts (FeeUnavailable), so draw() is sent with the gas price and gas limit stated outright.
+  async function drawOverrides() {
+    const { gasPrice } = await provider.getFeeData();
+    if (!gasPrice) throw new Error("the node gave no gas price");
+    return { gasPrice, gasLimit: 600000n };
+  }
+
   /** One check. Returns { action, ... }; the actions are listed in the README. */
   async function tick() {
     const [round, count, prizes, fin, latest] = await Promise.all([vault.currentRound(), vault.roundCount(), vault.prizes(), vault.finances(), provider.getBlock("latest")]);
@@ -146,12 +154,12 @@ export function makeRoundBot({ wallet, vaultAddress, dataDir, dataUrl, startBloc
     if (stage === 1) {
       const drawAt = Number(round.committedAt) + REVIEW_SECONDS;
       if (now < drawAt) return { action: "review", round: number, secondsLeft: drawAt - now, done };
-      await (await vault.draw()).wait();
+      await (await vault.draw(await drawOverrides())).wait();
       return { action: "drawn", round: number, done };
     }
     if (stage === 2) {
       if (now < Number(round.requestedAt) + STALE_SECONDS) return { action: "waiting", round: number, done };
-      await (await vault.draw()).wait();
+      await (await vault.draw(await drawOverrides())).wait();
       return { action: "redrawn", round: number, done };
     }
     // stage 3: deliver the prize

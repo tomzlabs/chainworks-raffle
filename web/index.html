@@ -740,7 +740,10 @@ async function startDraw() {
       catch { state.msg = { key: "wrongChain" }; return render(); }
     }
     const signer = await new lib.BrowserProvider(window.ethereum).getSigner();
-    const tx = await new lib.Contract(CONFIG.VAULT, ABI, signer).draw();
+    // The randomness fee is worked out from this transaction's own gas price. A gas estimate runs with gas price 0,
+    // sees a fee of 0 and fails, so the gas price and limit are given outright and nothing is estimated.
+    const { gasPrice } = await reader.getFeeData();
+    const tx = await new lib.Contract(CONFIG.VAULT, ABI, signer).draw({ gasPrice, gasLimit: 600000n });
     state.msg = { key: "sent", ok: true };
     render();
     await tx.wait();
@@ -751,7 +754,7 @@ async function startDraw() {
       let name = error?.revert?.name;
       if (!name) {
         // some wallets hide the revert reason: replay the call read-only to recover it
-        try { await vaultRead.draw.staticCall({ from: state.account }); } catch (replay) { name = replay?.revert?.name; }
+        try { await vaultRead.draw.staticCall({ from: state.account, gasPrice: (await reader.getFeeData()).gasPrice }); } catch (replay) { name = replay?.revert?.name; }
       }
       const key = name ? "e" + name : null;
       state.msg = key && TEXT.zh[key] ? { key } : { key: "eUnknown", extra: String(error?.shortMessage ?? error?.message ?? error).slice(0, 160) };
