@@ -74,7 +74,10 @@ Chainworks: OpenSea x BNB，每买到一个就按持仓加权抽给一位持币�
 
 - BNB 主网工厂 `RaffleVaultFactory`：`0x1EEfA1F50D9D1a1F56FB0a8E7cdaCB3cC5a38918`（2026-12-12 部署；链上代码与本仓库构建结果一致，
   参数为 Chainworks NFT、Seaport 1.6、VRFV2PlusWrapper）
-- 金库：待 Flap 发币后创建
+- 代币 BSC Chainworks Strategy（CHAINWORKS）：`0x4c605a0a12cfc69462769a3047add5e15e2e7777`，3% 买卖税，全部进金库
+- 金库 `RaffleVault`：`0x980A84dE55d667aEA4dE706dAEA8ECacc8620F5b`，创建于区块 138884491（`TOKEN_START_BLOCK`）。
+  链上读回：开发者 `0x37953E3F9775e20BA227a8f22C876b7cCEE20c52`，最小持仓 100,000 个代币，回购价上限 0.15 BNB，随机数费用上限 0.002 BNB
+- 机器人用的节点要支持 `eth_getLogs`：`bsc-dataseed.binance.org` 不支持，`bsc-rpc.publicnode.com` 可以（定时任务默认用它）
 
 ## 部署步骤
 

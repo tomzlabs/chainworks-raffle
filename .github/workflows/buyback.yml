@@ -33,7 +33,7 @@ jobs:
       RUN_ONCE: "1"
       OPERATOR_PRIVATE_KEY: ${{ secrets.OPERATOR_PRIVATE_KEY }}
       VAULT: ${{ vars.VAULT }}
-      RPC_URL: ${{ secrets.RPC_URL || vars.RPC_URL || 'https://bsc-dataseed.binance.org' }}
+      RPC_URL: ${{ secrets.RPC_URL || vars.RPC_URL || 'https://bsc-rpc.publicnode.com' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
