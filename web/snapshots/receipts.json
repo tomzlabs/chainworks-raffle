@@ -27,6 +27,7 @@
   "vrf": "0x0dad5d42e58d55301790ae81554afd269f12cb70b82626c92b82a7f67c5e78e9"
  },
  "6": {
-  "snapshot": "0xf8508ae8d24c9a2f60ddde82fdf3fc89f2829a9a3a3f30a2abddf6797adbba24"
+  "snapshot": "0xf8508ae8d24c9a2f60ddde82fdf3fc89f2829a9a3a3f30a2abddf6797adbba24",
+  "draw": "0x86335e367e431c267548504c772d5804cb4ef8488afb3b0a71e6243cbd210cb1"
  }
 }
