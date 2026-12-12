@@ -3,7 +3,7 @@ name: Vault bots
 # Buy the cheapest listing if the vault can pay for it, then stay with the raffle round (holder snapshot -> wait out the
 # review -> draw -> deliver the prize -> next snapshot) and pay out the developer share. Each run starts the next one
 # when it ends, so the bots keep going without relying on GitHub's schedule; the schedule below only restarts the
-# chain if it ever stops. Set the repository variable CHAIN_RUNS to 0 to stop the chain.
+# chain if it ever stops. Set the repository variable CHAIN_RUNS to off to stop the chain.
 # Does nothing until the repository variable VAULT is set.
 #
 # Settings -> Secrets and variables -> Actions:
@@ -70,7 +70,7 @@ jobs:
           VOID_ROUND: ${{ inputs.void_round }}
           RUN_SECONDS: "1900" # a little over one review period, so a run that commits a snapshot also draws it
       - name: Start the next run
-        if: ${{ always() && vars.CHAIN_RUNS != '0' }}
+        if: ${{ always() && vars.CHAIN_RUNS != 'off' }} # an unset variable is null, and null equals '0' in these expressions, so the stop word is not a number
         working-directory: .
         run: |
           sleep 20 # never a tight loop, even if every step failed
