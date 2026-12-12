@@ -79,6 +79,15 @@ Chainworks: OpenSea x BNB，每买到一个就按持仓加权抽给一位持币�
   链上读回：开发者 `0x37953E3F9775e20BA227a8f22C876b7cCEE20c52`，最小持仓 100,000 个代币，回购价上限 0.15 BNB，随机数费用上限 0.002 BNB
 - 机器人用的节点要支持 `eth_getLogs`：`bsc-dataseed.binance.org` 不支持，`bsc-rpc.publicnode.com` 可以（定时任务默认用它）
 
+## 在区块浏览器上验证源码
+
+`contracts/verify/`（网站上是 `/verify/`）里有验证用的两个文件，每次 `npm run build` 重新生成：
+
+- `standard-input.json`：编译器的完整输入。BscScan 选 Solidity (Standard-Json-Input)，编译器 `v0.8.26+commit.8a97fa7a`，许可 MIT
+- `constructor-args.txt`：工厂和金库各自的构造参数（ABI 编码）
+
+合约名：工厂 `RaffleVault.sol:RaffleVaultFactory`，金库 `RaffleVault.sol:RaffleVault`。
+
 ## 部署步骤
 
 用部署页面 `web/deploy.html`（线上是 `/deploy.html`），浏览器钱包签名，不需要私钥文件。支持 BNB 主网和测试网，以钱包所在网络为准。

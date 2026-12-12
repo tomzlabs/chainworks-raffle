@@ -21,6 +21,9 @@ const input = {
   },
 };
 const out = JSON.parse(solc.compile(JSON.stringify(input)));
+// the exact compiler input, for verifying the deployed contracts on a block explorer ("Solidity (Standard-Json-Input)")
+mkdirSync(new URL("../verify/", import.meta.url), { recursive: true });
+writeFileSync(new URL("../verify/standard-input.json", import.meta.url), JSON.stringify(input));
 for (const e of out.errors ?? []) if (e.severity === "error" || !e.sourceLocation?.file.startsWith("flap/")) console.error(e.formattedMessage);
 if ((out.errors ?? []).some((e) => e.severity === "error")) process.exit(1);
 mkdirSync(new URL("../build/", import.meta.url), { recursive: true });
