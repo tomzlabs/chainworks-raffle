@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { JsonRpcProvider, Wallet, parseEther } from "ethers";
-import { makeRoundBot } from "./rounds.mjs";
+import { explain, makeRoundBot } from "./rounds.mjs";
 
 const env = (name, fallback) => {
   const value = process.env[name] || fallback;
@@ -11,7 +11,7 @@ const env = (name, fallback) => {
   return value;
 };
 const log = (...parts) => console.log(new Date().toISOString(), ...parts);
-const wallet = new Wallet(env("OPERATOR_PRIVATE_KEY"), new JsonRpcProvider(env("RPC_URL")));
+const wallet = new Wallet(env("OPERATOR_PRIVATE_KEY"), new JsonRpcProvider(env("RPC_URL"), undefined, { batchMaxCount: 1 }));
 const dataDir = env("SNAPSHOT_DIR", fileURLToPath(new URL("../web/snapshots", import.meta.url)));
 const git = (...args) => execFileSync("git", args, { stdio: "inherit" });
 const bot = makeRoundBot({
@@ -47,7 +47,7 @@ for (;;) {
     }[r.action];
     log(text);
   } catch (error) {
-    log("error:", error?.revert?.name ?? error?.shortMessage ?? error?.message ?? error);
+    log("error:", explain(error));
     if (once) process.exit(1);
   }
   if (once) break;

@@ -2,6 +2,7 @@
 // Run with `npm run buyback` (reads .env). See env.example for the settings.
 import { JsonRpcProvider, Wallet, formatEther, parseEther } from "ethers";
 import { makeBot } from "./bot.mjs";
+import { explain } from "./rounds.mjs";
 
 const env = (name, fallback) => {
   const value = process.env[name] || fallback;
@@ -10,7 +11,7 @@ const env = (name, fallback) => {
 };
 const log = (...parts) => console.log(new Date().toISOString(), ...parts);
 const dryRun = process.env.DRY_RUN !== "0";
-const wallet = new Wallet(env("OPERATOR_PRIVATE_KEY"), new JsonRpcProvider(env("RPC_URL")));
+const wallet = new Wallet(env("OPERATOR_PRIVATE_KEY"), new JsonRpcProvider(env("RPC_URL"), undefined, { batchMaxCount: 1 }));
 const bot = makeBot({
   wallet, vaultAddress: env("VAULT"), api: env("OPENSEA_API_URL", "https://api.opensea.io/api/v2"), apiKey: env("OPENSEA_API_KEY"),
   chain: env("CHAIN", "bsc"), slug: env("COLLECTION_SLUG", "chainworks-opensea-x-bnb"),
@@ -32,7 +33,7 @@ for (;;) {
     else if (r.action === "bought") log(`bought #${r.tokenId} for ${formatEther(r.valueWei)} BNB, tx ${r.hash}`);
     else log(`nothing bought this time: ${r.skipped.length} listing(s) could not be bought`);
   } catch (error) {
-    log("error:", error?.shortMessage ?? error?.message ?? error);
+    log("error:", explain(error));
     if (once) process.exit(1);
   }
   if (once) break;

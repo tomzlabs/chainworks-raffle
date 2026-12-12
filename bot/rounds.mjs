@@ -25,6 +25,18 @@ const TRANSFER = id("Transfer(address,address,uint256)");
 const REVIEW_SECONDS = 1800, STALE_SECONDS = 3600; // the contract's constants
 const ALWAYS_EXCLUDED = ["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dEaD"];
 
+/** One line saying what went wrong, including what the node answered. Never includes keys or signed data. */
+export function explain(error) {
+  const parts = [error?.revert?.name ?? error?.reason ?? error?.shortMessage ?? error?.message ?? String(error)];
+  if (error?.code) parts.push(`[${error.code}]`);
+  const method = error?.info?.payload?.method ?? error?.payload?.method;
+  if (method) parts.push(`during ${method}`);
+  const node = error?.info?.error ?? error?.error;
+  if (node) parts.push(`node said: ${JSON.stringify({ code: node.code, message: node.message }).slice(0, 300)}`);
+  if (error?.info?.responseStatus) parts.push(`http: ${String(error.info.responseStatus).slice(0, 80)}`);
+  return parts.join(" ");
+}
+
 /** Every address that ever received the token in (fromBlock, toBlock], added to `known` (a Set of checksummed addresses). */
 export async function scanHolders({ provider, token, fromBlock, toBlock, known, chunk = 5000 }) {
   for (let start = fromBlock; start <= toBlock; start += chunk) {
@@ -113,9 +125,13 @@ export function makeRoundBot({ wallet, vaultAddress, dataDir, dataUrl, startBloc
     const now = latest.timestamp, stage = Number(round.stage), number = Number(count);
     const done = [];
     if (payDeveloperAboveWei !== null && fin.developerOwedWei >= payDeveloperAboveWei && fin.developerOwedWei > 0n) {
-      await (await vault.payDeveloper()).wait();
-      log(`paid the developer share: ${formatEther(fin.developerOwedWei)} BNB`);
-      done.push("paid-developer");
+      try {
+        await (await vault.payDeveloper()).wait();
+        log(`paid the developer share: ${formatEther(fin.developerOwedWei)} BNB`);
+        done.push("paid-developer");
+      } catch (error) {
+        log("paying the developer share failed, the round goes on:", explain(error)); // a payout problem must not hold up the raffle
+      }
     }
 
     if (stage === 0) {
