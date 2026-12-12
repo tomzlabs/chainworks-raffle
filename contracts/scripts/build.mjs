@@ -24,7 +24,7 @@ const out = JSON.parse(solc.compile(JSON.stringify(input)));
 for (const e of out.errors ?? []) if (e.severity === "error" || !e.sourceLocation?.file.startsWith("flap/")) console.error(e.formattedMessage);
 if ((out.errors ?? []).some((e) => e.severity === "error")) process.exit(1);
 mkdirSync(new URL("../build/", import.meta.url), { recursive: true });
-for (const [file, names] of [["RaffleVault.sol", ["RaffleVault", "RaffleVaultFactory"]], ["mocks/Mocks.sol", ["MockToken", "MockNFT", "MockSeaport", "MockVRFWrapper"]]]) {
+for (const [file, names] of [["RaffleVault.sol", ["RaffleVault", "RaffleVaultFactory"]], ["mocks/Mocks.sol", ["MockToken", "MockNFT", "MockSeaport", "MockSeaportFull", "MockVRFWrapper"]]]) {
   for (const name of names) {
     const c = out.contracts[file][name];
     writeFileSync(new URL(`../build/${name}.json`, import.meta.url), JSON.stringify({ abi: c.abi, bytecode: "0x" + c.evm.bytecode.object }, null, 2));

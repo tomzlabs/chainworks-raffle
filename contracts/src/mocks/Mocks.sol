@@ -76,3 +76,40 @@ contract MockVRFWrapper {
         IConsumer(lastConsumer).rawFulfillRandomWords(requestId, words);
     }
 }
+
+/// @dev Seaport stand-in with the real fulfillOrder signature, so calldata built for the real
+///      marketplace is decoded here exactly as Seaport would decode it. Each order fills once.
+contract MockSeaportFull {
+    struct OfferItem { uint8 itemType; address token; uint256 identifierOrCriteria; uint256 startAmount; uint256 endAmount; }
+    struct ConsiderationItem { uint8 itemType; address token; uint256 identifierOrCriteria; uint256 startAmount; uint256 endAmount; address payable recipient; }
+    struct OrderParameters {
+        address offerer; address zone; OfferItem[] offer; ConsiderationItem[] consideration; uint8 orderType;
+        uint256 startTime; uint256 endTime; bytes32 zoneHash; uint256 salt; bytes32 conduitKey; uint256 totalOriginalConsiderationItems;
+    }
+    struct Order { OrderParameters parameters; bytes signature; }
+
+    mapping(bytes32 => bool) public filled;
+    bool public cheat; // take the money, deliver nothing
+
+    function setCheat(bool on) external { cheat = on; }
+
+    function fulfillOrder(Order calldata order, bytes32) external payable returns (bool) {
+        OrderParameters calldata p = order.parameters;
+        bytes32 key = keccak256(abi.encode(p.offerer, p.salt));
+        require(!filled[key], "order already filled");
+        filled[key] = true;
+        uint256 total;
+        for (uint256 i = 0; i < p.consideration.length; i++) {
+            total += p.consideration[i].endAmount;
+            (bool paid,) = p.consideration[i].recipient.call{value: p.consideration[i].endAmount}("");
+            require(paid, "payment failed");
+        }
+        require(msg.value >= total, "underpaid");
+        if (!cheat) MockNFT(p.offer[0].token).transferFrom(p.offerer, msg.sender, p.offer[0].identifierOrCriteria);
+        if (msg.value > total) {
+            (bool refunded,) = msg.sender.call{value: msg.value - total}("");
+            require(refunded, "refund failed");
+        }
+        return true;
+    }
+}

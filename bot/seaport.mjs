@@ -38,11 +38,11 @@ export function encodeSeaportCall(transaction) {
 const NATIVE = "0x0000000000000000000000000000000000000000";
 
 /**
- * The cheapest listing the vault can buy: one ERC-721 of `nft`, priced in BNB, not one of `skip` (token ids as strings).
- * Returns { orderHash, protocolAddress, tokenId, priceWei } or null.
+ * Listings the vault can buy, cheapest first: one ERC-721 of `nft`, priced and paid in BNB, not one of `skip` (token ids as strings).
+ * Each is { orderHash, protocolAddress, tokenId, priceWei }. A token listed twice appears once, at its lower price.
  */
-export function pickListing(listings, nft, skip = new Set()) {
-  let best = null;
+export function rankListings(listings, nft, skip = new Set()) {
+  const byToken = new Map();
   for (const l of listings ?? []) {
     const offer = l?.protocol_data?.parameters?.offer;
     const current = l?.price?.current;
@@ -57,10 +57,14 @@ export function pickListing(listings, nft, skip = new Set()) {
     if (skip.has(tokenId.toString())) continue;
     const priceWei = BigInt(current.value);
     if (priceWei <= 0n) continue;
-    if (!best || priceWei < best.priceWei) best = { orderHash: l.order_hash, protocolAddress: l.protocol_address, tokenId, priceWei };
+    const known = byToken.get(tokenId);
+    if (!known || priceWei < known.priceWei) byToken.set(tokenId, { orderHash: l.order_hash, protocolAddress: l.protocol_address, tokenId, priceWei });
   }
-  return best;
+  return [...byToken.values()].sort((a, b) => (a.priceWei < b.priceWei ? -1 : a.priceWei > b.priceWei ? 1 : 0));
 }
+
+/** The cheapest of those, or null. */
+export const pickListing = (listings, nft, skip) => rankListings(listings, nft, skip)[0] ?? null;
 
 /** What the contract's price cap should become before buying at `priceWei`, or null to leave it alone. */
 export function nextCap(priceWei, capWei, marginPercent) {

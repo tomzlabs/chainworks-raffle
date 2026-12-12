@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ZeroAddress, ZeroHash } from "ethers";
-import { encodeSeaportCall, nextCap, pickListing, seaport } from "../seaport.mjs";
+import { encodeSeaportCall, nextCap, pickListing, rankListings, seaport } from "../seaport.mjs";
 
 const NFT = "0x54683e1ebcec68a60ad702082ac68338cf8949fa";
 const SELLER = "0x8ba1f109551bD432803012645Ac136ddd64DBA72";
@@ -48,6 +48,8 @@ test("the bot picks the cheapest listing it can actually buy", () => {
   assert.equal(pickListing(all, NFT, new Set(["2"])).tokenId, 3n); // already in the vault: take the next one
   assert.equal(pickListing([usdt, bundle], NFT), null);
   assert.equal(pickListing(undefined, NFT), null);
+  // the full ranking is cheapest first, one entry per token
+  assert.deepEqual(rankListings([...all, listing(3, 600)], NFT).map((l) => [l.tokenId, l.priceWei]), [[2n, 500n], [3n, 600n], [1n, 900n]]);
 });
 
 test("the cap follows the floor up, and comes back down when the floor falls", () => {
