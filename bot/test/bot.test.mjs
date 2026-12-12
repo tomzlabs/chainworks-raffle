@@ -4,7 +4,8 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import http from "node:http";
-import ganache from "ganache";
+import { createRequire } from "node:module";
+const ganache = createRequire(new URL("../../contracts/package.json", import.meta.url))("ganache"); // the test chain comes from the contracts workspace
 import { AbiCoder, Contract, ContractFactory, JsonRpcProvider, Wallet, ZeroAddress, ZeroHash, parseEther } from "ethers";
 import { makeBot } from "../bot.mjs";
 
