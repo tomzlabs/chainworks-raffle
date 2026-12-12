@@ -1,0 +1,12 @@
+{
+  "name": "chainworks-raffle-bot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "buyback": "node --env-file=.env buyback.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "ethers": "^6.13.4"
+  }
+}

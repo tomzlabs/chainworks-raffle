@@ -10,6 +10,7 @@ Chainworks: OpenSea x BNB，每买到一个就按持仓加权抽给一位持币�
 - `contracts/src/mocks/` 测试用的代币、NFT、Seaport、VRF 替身
 - `contracts/scripts/snapshot.mjs` 把持仓表变成快照（Merkle 根、每个地址的号码区间和证明）
 - `contracts/test/raffle.test.mjs` 15 个测试：`npm install && npm test`
+- `bot/` 回购机器人
 - `web/index.html` 抽奖网页，单文件。顶部 `CONFIG.VAULT` 为空时显示示例数据
 
 ## 资金怎么分
@@ -72,9 +73,19 @@ Chainworks: OpenSea x BNB，每买到一个就按持仓加权抽给一位持币�
 2. 在 Flap 发税收代币，选自己的工厂，`vaultData = abi.encode(address developer, uint256 minHolding, uint256 maxPriceWei, uint256 maxDrawFeeWei)`
 3. 把金库地址填进 `web/index.html` 的 `CONFIG.VAULT`，推到 `main` 分支，Vercel 自动上线
 
+## 回购机器人（`bot/`）
+
+规则：每次只买地板价，也就是当前最便宜的那张 BNB 挂单。资金池够付（挂单价 + 一次随机数费用）就买，不够就等。
+
+- 合约里的价格上限由机器人自动跟着地板价走：地板价高过上限就调到「地板价 + 5%」，地板价跌到上限一半以下也会调回来
+- 可选的 `CEILING_BNB`：不管地板价多少，单个超过这个数就不买
+- 用法：`cd bot && npm install`，把 `env.example` 复制成 `.env` 填好，`npm run buyback`。默认 `DRY_RUN=1` 只打印不发交易
+- `.env` 里有 OpenSea 接口密钥和 operator 私钥，只放在跑机器人的机器上，不进仓库、不进网页、不要发给任何人。
+  operator 用一个专门的新钱包，里面只放 gas 钱
+- 4 个测试（`npm test`）覆盖选单、调上限和 Seaport 调用数据的编码；**还没有连过真实的 OpenSea 接口**，
+  接口字段是按文档写的，第一次要用 `DRY_RUN=1` 跑通再关掉
+
 ## 还没做
 
 - 快照机器人：按区块读出全部持仓、排除指定地址、生成并公布快照数据、提交 `commitSnapshot`，开奖后提交 `claim`
-- 回购机器人：从 OpenSea 接口取最低挂单的成交数据（fulfiller 填金库地址），调用 `buy(tokenId, price, calldata)`。
-  OpenSea 接口密钥只放在机器人服务器的 `.env` 里，不进仓库、不进网页
 - 部署脚本、测试网实测、合约审计
