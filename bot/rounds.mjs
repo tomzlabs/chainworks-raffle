@@ -18,6 +18,7 @@ export const VAULT_ABI = [
   "function draw() returns (uint256)",
   "function claim(address holder, uint256 start, uint256 weight, bytes32[] proof)",
   "function payDeveloper() returns (uint256)",
+  "function voidSnapshot()",
   "error NotAuthorized()", "error WrongStage()", "error NoPrize()", "error BadSnapshot()", "error TooEarly()", "error FeeTooHigh()", "error FeeUnavailable()", "error BadProof()", "error NotWinner()", "error NothingOwed()", "error PaymentFailed()",
 ];
 const TOKEN_ABI = ["function balanceOf(address) view returns (uint256)"];
@@ -25,6 +26,13 @@ const TRANSFER = id("Transfer(address,address,uint256)");
 const TICKET_DRAWN = id("TicketDrawn(uint256,uint256)");
 const REVIEW_SECONDS = 1800, STALE_SECONDS = 3600; // the contract's constants
 const ALWAYS_EXCLUDED = ["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dEaD"];
+
+/**
+ * Is this account code a real contract? An ordinary wallet that has delegated to a smart-account implementation
+ * (EIP-7702) carries a 23-byte marker, 0xef0100 followed by the implementation's address. It is still a person's
+ * wallet, signs with its own key and can receive an NFT, so it is NOT a contract for the snapshot.
+ */
+export const isContractCode = (code) => code !== "0x" && !/^0xef0100[0-9a-f]{40}$/i.test(code);
 
 /** One line saying what went wrong, including what the node answered. Never includes keys or signed data. */
 export function explain(error) {
@@ -116,7 +124,7 @@ export function makeRoundBot({ wallet, vaultAddress, dataDir, dataUrl, startBloc
     if (excludeContracts) {
       counted = [];
       for (const b of balances) {
-        if ((await patiently(() => reads.getCode(b.holder, block))) === "0x") counted.push(b);
+        if (!isContractCode(await patiently(() => reads.getCode(b.holder, block)))) counted.push(b);
         else contracts.push(b.holder);
       }
     }
@@ -125,7 +133,7 @@ export function makeRoundBot({ wallet, vaultAddress, dataDir, dataUrl, startBloc
     const file = roundFile(number);
     writeFileSync(file, JSON.stringify({
       round: number, vault: vaultAddress, token, block, minHolding: minHolding.toString(),
-      rule: "holders with balanceOf >= minHolding at `block`, sorted by address; each owns tickets [start, start + weight)",
+      rule: "holders with balanceOf >= minHolding at `block`, sorted by address; each owns tickets [start, start + weight). Left out: the addresses in `excluded`, and contracts (`excludedContracts`). A wallet with an EIP-7702 delegation (code 0xef0100...) is a wallet, not a contract, and is counted.",
       excluded: [...excluded], excludedContracts: contracts,
       root: snapshot.root, totalWeight: snapshot.totalWeight.toString(),
       holders: snapshot.entries.map((e) => [e.holder, e.weight.toString()]),
@@ -206,5 +214,13 @@ export function makeRoundBot({ wallet, vaultAddress, dataDir, dataUrl, startBloc
     return { action: "claimed", round: number, winner: winner.holder, tokenId: round.tokenId, hash: delivered.hash, done };
   }
 
-  return { tick, checkOperator, vault };
+  /** Withdraw the snapshot of round `number` while it is still in review (for a snapshot found to be wrong). */
+  async function voidRound(number) {
+    const [round, count] = await Promise.all([vault.currentRound(), vault.roundCount()]);
+    if (Number(count) !== number || Number(round.stage) !== 1) return false;
+    await record(number, "voided", (await (await vault.voidSnapshot()).wait()).hash);
+    return true;
+  }
+
+  return { tick, checkOperator, voidRound, vault };
 }

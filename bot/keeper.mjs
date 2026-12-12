@@ -49,6 +49,11 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 await bot.checkOperator();
 log(`round keeper for vault ${bot.vault.target}, operator ${wallet.address}`);
 
+if (process.env.VOID_ROUND) {
+  const number = Number(process.env.VOID_ROUND);
+  log((await bot.voidRound(number)) ? `round ${number}: snapshot withdrawn, its prize is back in the queue` : `round ${number} is not in review, nothing withdrawn`);
+}
+
 if (once) {
   // A scheduled run: keep stepping the round for a few minutes instead of doing one step and leaving,
   // so a draw is requested the moment review ends, the prize goes out as soon as randomness arrives,

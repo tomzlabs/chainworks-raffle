@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 const ganache = createRequire(new URL("../../contracts/package.json", import.meta.url))("ganache"); // the test chain comes from the contracts workspace
 import { AbiCoder, Contract, ContractFactory, JsonRpcProvider, Wallet, ZeroAddress, parseEther } from "ethers";
-import { makeRoundBot } from "../rounds.mjs";
+import { isContractCode, makeRoundBot } from "../rounds.mjs";
 import { buildSnapshot } from "../snapshot.mjs";
 
 const load = (name) => JSON.parse(readFileSync(new URL(`../../contracts/build/${name}.json`, import.meta.url), "utf8"));
@@ -49,7 +49,9 @@ before(async () => {
   await tx(token.connect(gone).transfer(small.address, bnb("1000")));
   await tx(token.connect(gone).transfer(await pool.getAddress(), bnb("1000")));
 
-  for (const id of [1, 2]) { await tx(nft.mint(seller.address, id)); await tx(nft.connect(seller).transferFrom(seller.address, vaultAddress, id)); }
+  // dust's wallet has an EIP-7702 delegation: 23 bytes of code, but still an ordinary wallet
+  await provider.send("evm_setAccountCode", [dust.address, "0xef0100" + "63c0c19a282a1b52b07dd5a65b58948a07dae32b"]);
+    for (const id of [1, 2]) { await tx(nft.mint(seller.address, id)); await tx(nft.connect(seller).transferFrom(seller.address, vaultAddress, id)); }
   const dataDir = mkdtempSync(join(tmpdir(), "snapshots-"));
   const published = [];
   const bot = (change = {}) => makeRoundBot({
@@ -115,6 +117,22 @@ test("the next round is a fresh snapshot: new balances, only new blocks scanned"
   assert.ok(existsSync(join(s.dataDir, "holders.json")));
 });
 
+test("a wallet with an EIP-7702 delegation is a wallet, not a contract; a wrong snapshot can be withdrawn in review", async () => {
+  assert.equal(isContractCode("0x"), false);
+  assert.equal(isContractCode("0xef0100" + "ab".repeat(20)), false);
+  assert.equal(isContractCode("0x6080604052"), true);
+  assert.equal(isContractCode("0xef0100" + "ab".repeat(21)), true); // not the 23-byte marker
+  const file = JSON.parse(readFileSync(join(s.dataDir, "round-2.json"), "utf8"));
+  assert.ok(file.holders.some((h) => h[0] === s.dust.address)); // counted although its account has code
+  assert.ok(!file.excludedContracts.includes(s.dust.address));
+  // withdraw round 2 while it is in review, then a fresh snapshot becomes round 3
+  assert.equal(await s.bot().voidRound(1), false); // not the running round
+  assert.equal(await s.bot().voidRound(2), true);
+  assert.deepEqual([...(await s.vault.prizes())], [2n]);
+  await mine(3);
+  assert.deepEqual([(await s.bot().tick()).action, Number(await s.vault.roundCount())], ["committed", 3]);
+});
+
 test("an unanswered randomness request is repeated after an hour", async () => {
   await skip(1800);
   assert.equal((await s.bot().tick()).action, "drawn");
@@ -122,7 +140,7 @@ test("an unanswered randomness request is repeated after an hour", async () => {
   assert.equal((await s.bot().tick()).action, "redrawn");
   await tx(s.wrapper.fulfill(3, 1n));
   // a snapshot file that was altered after the commit is refused, not used for delivery
-  const path = join(s.dataDir, "round-2.json"), original = readFileSync(path, "utf8");
+  const path = join(s.dataDir, "round-3.json"), original = readFileSync(path, "utf8");
   const forged = JSON.parse(original);
   forged.holders = [[s.team.address, forged.totalWeight]];
   writeFileSync(path, JSON.stringify(forged));

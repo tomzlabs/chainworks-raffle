@@ -13,6 +13,11 @@ on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+    inputs:
+      void_round:
+        description: "Withdraw this round's snapshot (only while it is in review). Leave empty normally."
+        required: false
+        default: ""
 
 concurrency:
   group: vault-bots
@@ -59,3 +64,4 @@ jobs:
           EXCLUDE_CONTRACTS: ${{ vars.EXCLUDE_CONTRACTS }}
           PAY_DEVELOPER_ABOVE_BNB: ${{ vars.PAY_DEVELOPER_ABOVE_BNB || '0.05' }}
           PUBLISH_GIT: "1"
+          VOID_ROUND: ${{ inputs.void_round }}
