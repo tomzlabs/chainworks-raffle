@@ -6,6 +6,7 @@
   "vrf": "0x0229a6b4c5a0fc46545fdf0d49a60a66ed36ed979b12202b25a4761e10634ff9"
  },
  "2": {
-  "snapshot": "0x8e7ca1797e473eecc7fa400c5d6fad7dd22e4176388c4e6798841e98c4c9ea2b"
+  "snapshot": "0x8e7ca1797e473eecc7fa400c5d6fad7dd22e4176388c4e6798841e98c4c9ea2b",
+  "claim": "0x799b34ccbde6f7c5737ed5cac8fab72318d497ae6555ba91f5bdef326c0e9655"
  }
 }
