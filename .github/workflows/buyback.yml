@@ -1,44 +1,60 @@
-name: Buyback bot
+name: Vault bots
 
-# Checks every 10 minutes whether the vault can buy the cheapest listing, and buys it.
+# Every 10 minutes: buy the cheapest listing if the vault can pay for it, then move the raffle round along
+# (holder snapshot -> draw -> deliver the prize) and pay out the developer share.
 # Does nothing until the repository variable VAULT is set.
 #
-# Settings → Secrets and variables → Actions:
-#   Secrets:   OPENSEA_API_KEY, OPERATOR_PRIVATE_KEY
-#   Variables: VAULT (vault address), DRY_RUN ("0" to really buy; anything else only prints),
-#              optional RPC_URL, CEILING_BNB
+# Settings -> Secrets and variables -> Actions:
+#   Secrets:   OPENSEA_API_KEY, OPERATOR_PRIVATE_KEY, optional RPC_URL (an RPC that allows eth_getLogs)
+#   Variables: VAULT (vault address), TOKEN_START_BLOCK (block the token was created in),
+#              DRY_RUN ("0" to really buy; anything else only prints),
+#              optional EXCLUDE, EXCLUDE_CONTRACTS, CEILING_BNB, PAY_DEVELOPER_ABOVE_BNB
 on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
 
 concurrency:
-  group: buyback
+  group: vault-bots
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write # the keeper publishes each holder snapshot under web/snapshots/
 
 jobs:
-  buyback:
+  bots:
     if: ${{ vars.VAULT != '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: bot
+    env:
+      RUN_ONCE: "1"
+      OPERATOR_PRIVATE_KEY: ${{ secrets.OPERATOR_PRIVATE_KEY }}
+      VAULT: ${{ vars.VAULT }}
+      RPC_URL: ${{ secrets.RPC_URL || vars.RPC_URL || 'https://bsc-dataseed.binance.org' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci --omit=dev
-      - run: node buyback.mjs
+      - name: Buyback
+        run: node buyback.mjs
+        continue-on-error: true # a failed purchase must not hold up the raffle
         env:
-          RUN_ONCE: "1"
           OPENSEA_API_KEY: ${{ secrets.OPENSEA_API_KEY }}
-          OPERATOR_PRIVATE_KEY: ${{ secrets.OPERATOR_PRIVATE_KEY }}
-          VAULT: ${{ vars.VAULT }}
-          RPC_URL: ${{ vars.RPC_URL || 'https://bsc-dataseed.binance.org' }}
           CEILING_BNB: ${{ vars.CEILING_BNB }}
           DRY_RUN: ${{ vars.DRY_RUN || '1' }}
+      - name: Round keeper
+        run: |
+          git config user.name "vault-bot"
+          git config user.email "vault-bot@users.noreply.github.com"
+          node keeper.mjs
+        env:
+          TOKEN_START_BLOCK: ${{ vars.TOKEN_START_BLOCK }}
+          EXCLUDE: ${{ vars.EXCLUDE }}
+          EXCLUDE_CONTRACTS: ${{ vars.EXCLUDE_CONTRACTS }}
+          PAY_DEVELOPER_ABOVE_BNB: ${{ vars.PAY_DEVELOPER_ABOVE_BNB || '0.05' }}
+          PUBLISH_GIT: "1"

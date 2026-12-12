@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "buyback": "node --env-file=.env buyback.mjs",
+    "keeper": "node --env-file=.env keeper.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
