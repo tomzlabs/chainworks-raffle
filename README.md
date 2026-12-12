@@ -70,6 +70,12 @@ Chainworks: OpenSea x BNB，每买到一个就按持仓加权抽给一位持币�
 3. 回购机器人连真实 OpenSea 接口的表现
 4. 没有第三方审计
 
+## 已部署
+
+- BNB 主网工厂 `RaffleVaultFactory`：`0x1EEfA1F50D9D1a1F56FB0a8E7cdaCB3cC5a38918`（2026-12-12 部署；链上代码与本仓库构建结果一致，
+  参数为 Chainworks NFT、Seaport 1.6、VRFV2PlusWrapper）
+- 金库：待 Flap 发币后创建
+
 ## 部署步骤
 
 用部署页面 `web/deploy.html`（线上是 `/deploy.html`），浏览器钱包签名，不需要私钥文件。支持 BNB 主网和测试网，以钱包所在网络为准。
