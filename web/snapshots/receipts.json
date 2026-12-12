@@ -69,6 +69,7 @@
   "vrf": "0x7e77468eed5162fbd4ea5100dbb7fc3678108f3d68bb433a352af7e1cddbd66a"
  },
  "13": {
-  "snapshot": "0x529bc5cdf0ddc81ca44ce094775f9fcf515e3af1fdb3e91ed166e0c4a6b185bc"
+  "snapshot": "0x529bc5cdf0ddc81ca44ce094775f9fcf515e3af1fdb3e91ed166e0c4a6b185bc",
+  "draw": "0x87979d5ac2d9aab75bfa22fb128a0cfd698f29c67b0c34e2f097d96e5ce88255"
  }
 }
