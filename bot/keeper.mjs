@@ -28,7 +28,8 @@ const bot = makeRoundBot({
     if (process.env.PUBLISH_GIT !== "1") return;
     git("add", dataDir);
     if (!execFileSync("git", ["status", "--porcelain", dataDir]).toString().trim()) return; // already published
-    git("commit", "-m", "Publish holder snapshot");
+    git("commit", "-m", "Publish round data");
+    git("pull", "--rebase"); // someone else may have pushed since this run checked the repository out
     git("push");
   },
   log,
@@ -41,7 +42,7 @@ const describe = (r) => ({
   committed: `round ${r.round}: snapshot of ${r.holders} holders at block ${r.block} committed`,
   review: `round ${r.round}: snapshot in review, ${r.secondsLeft}s left`, drawn: `round ${r.round}: randomness requested`,
   waiting: `round ${r.round}: waiting for randomness`, redrawn: `round ${r.round}: randomness requested again`,
-  claimed: `round ${r.round}: #${r.tokenId} delivered to ${r.winner}`,
+  claimed: `round ${r.round}: #${r.tokenId} delivered to ${r.winner}, tx ${r.hash}`,
 }[r.action]);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

@@ -47,13 +47,23 @@ export async function scanHolders({ provider, token, fromBlock, toBlock, known, 
   return known;
 }
 
+/** Public nodes limit how fast they answer: try a read again a few times, a little later each time. */
+export async function patiently(read, tries = 5) {
+  for (let attempt = 1; ; attempt++) {
+    try { return await read(); } catch (error) {
+      if (attempt >= tries) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 800 * attempt));
+    }
+  }
+}
+
 /** balanceOf for each holder as of `block`. */
 export async function balancesAt({ provider, token, holders, block, batch = 10 }) {
   const contract = new Contract(token, TOKEN_ABI, provider);
   const out = [];
   for (let i = 0; i < holders.length; i += batch) {
     const slice = holders.slice(i, i + batch);
-    const values = await Promise.all(slice.map((h) => contract.balanceOf(h, { blockTag: block })));
+    const values = await Promise.all(slice.map((h) => patiently(() => contract.balanceOf(h, { blockTag: block }))));
     slice.forEach((holder, k) => out.push({ holder, weight: values[k] }));
   }
   return out;
@@ -66,7 +76,8 @@ export async function balancesAt({ provider, token, holders, block, batch = 10 }
  * @param startBlock the token's creation block (first run only; later runs continue from holders.json)
  * @param exclude addresses left out of every snapshot (liquidity pools, lockers, team wallets...)
  * @param excludeContracts also leave out every address that has code (pools, routers, lockers)
- * @param logProvider provider used only for eth_getLogs (many public nodes refuse it); defaults to the wallet's
+ * @param logProvider provider used for everything a snapshot reads (Transfer logs, balances and code at the snapshot block);
+ *        it must allow eth_getLogs, which many public nodes refuse. Defaults to the wallet's
  * @param confirmations how many blocks behind the head the snapshot block is taken
  * @param payDeveloperAboveWei pay out the developer share once it reaches this (null = never from here)
  * @param publish async hook called with the snapshot file's path after it is written and before the commit transaction is sent
@@ -92,18 +103,19 @@ export function makeRoundBot({ wallet, vaultAddress, dataDir, dataUrl, startBloc
     if (!cache && !(startBlock >= 0)) throw new Error("TOKEN_START_BLOCK is needed for the first snapshot");
     const known = new Set(cache?.holders ?? []);
     const from = cache ? cache.scannedTo + 1 : startBlock;
-    await scanHolders({ provider: logProvider ?? provider, token, fromBlock: from, toBlock: block, known, chunk });
+    const reads = logProvider ?? provider;
+    await patiently(() => scanHolders({ provider: reads, token, fromBlock: from, toBlock: block, known, chunk }));
     const holders = [...known].sort();
     writeFileSync(holdersFile, JSON.stringify({ token, scannedTo: block, holders }));
 
     const excluded = new Set([...ALWAYS_EXCLUDED, vaultAddress, ...exclude].map((a) => getAddress(a)));
-    const balances = (await balancesAt({ provider, token, holders, block })).filter((b) => b.weight >= minHolding && !excluded.has(b.holder));
+    const balances = (await balancesAt({ provider: reads, token, holders, block })).filter((b) => b.weight >= minHolding && !excluded.has(b.holder));
     let counted = balances;
     const contracts = [];
     if (excludeContracts) {
       counted = [];
       for (const b of balances) {
-        if ((await provider.getCode(b.holder, block)) === "0x") counted.push(b);
+        if ((await patiently(() => reads.getCode(b.holder, block))) === "0x") counted.push(b);
         else contracts.push(b.holder);
       }
     }
@@ -128,6 +140,18 @@ export function makeRoundBot({ wallet, vaultAddress, dataDir, dataUrl, startBloc
     return { gasPrice, gasLimit: 600000n };
   }
 
+  /** Keep each round's transaction hashes in a public file (receipts.json) so the page can link to them. Never fatal. */
+  async function record(round, kind, hash) {
+    try {
+      const file = join(dataDir, "receipts.json");
+      mkdirSync(dataDir, { recursive: true });
+      const all = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+      all[round] = { ...(all[round] ?? {}), [kind]: hash };
+      writeFileSync(file, JSON.stringify(all, null, 1));
+      await publish(file);
+    } catch (error) { log(`could not publish the ${kind} transaction hash of round ${round}:`, explain(error)); }
+  }
+
   /** One check. Returns { action, ... }; the actions are listed in the README. */
   async function tick() {
     const [round, count, prizes, fin, latest] = await Promise.all([vault.currentRound(), vault.roundCount(), vault.prizes(), vault.finances(), provider.getBlock("latest")]);
@@ -148,18 +172,19 @@ export function makeRoundBot({ wallet, vaultAddress, dataDir, dataUrl, startBloc
       const taken = await takeSnapshot(number + 1);
       if (!taken) return { action: "no-holders", done };
       await publish(taken.file); // the data is public before the vault is told about it
-      await (await vault.commitSnapshot(taken.block, taken.snapshot.root, taken.snapshot.totalWeight, `${dataUrl}/round-${number + 1}.json`)).wait();
+      const receipt = await (await vault.commitSnapshot(taken.block, taken.snapshot.root, taken.snapshot.totalWeight, `${dataUrl}/round-${number + 1}.json`)).wait();
+      await record(number + 1, "snapshot", receipt.hash);
       return { action: "committed", round: number + 1, block: taken.block, holders: taken.holders, done };
     }
     if (stage === 1) {
       const drawAt = Number(round.committedAt) + REVIEW_SECONDS;
       if (now < drawAt) return { action: "review", round: number, secondsLeft: drawAt - now, done };
-      await (await vault.draw(await drawOverrides())).wait();
+      await record(number, "draw", (await (await vault.draw(await drawOverrides())).wait()).hash);
       return { action: "drawn", round: number, done };
     }
     if (stage === 2) {
       if (now < Number(round.requestedAt) + STALE_SECONDS) return { action: "waiting", round: number, done };
-      await (await vault.draw(await drawOverrides())).wait();
+      await record(number, "draw", (await (await vault.draw(await drawOverrides())).wait()).hash);
       return { action: "redrawn", round: number, done };
     }
     // stage 3: deliver the prize
@@ -169,8 +194,9 @@ export function makeRoundBot({ wallet, vaultAddress, dataDir, dataUrl, startBloc
     const snapshot = buildSnapshot(data.holders.map(([holder, weight]) => ({ holder, weight: BigInt(weight) })));
     if (snapshot.root !== round.root) throw new Error(`${file} does not match the root committed for round ${number}`);
     const winner = snapshot.winnerOf(round.winningTicket);
-    await (await vault.claim(winner.holder, winner.start, winner.weight, winner.proof)).wait();
-    return { action: "claimed", round: number, winner: winner.holder, tokenId: round.tokenId, done };
+    const delivered = await (await vault.claim(winner.holder, winner.start, winner.weight, winner.proof)).wait();
+    await record(number, "claim", delivered.hash);
+    return { action: "claimed", round: number, winner: winner.holder, tokenId: round.tokenId, hash: delivered.hash, done };
   }
 
   return { tick, checkOperator, vault };

@@ -81,7 +81,8 @@ test("the snapshot counts exactly the wallets that hold the minimum, by their ba
   assert.equal(round.totalWeight, bnb("10000"));
   assert.equal(Number(round.snapshotBlock), file.block);
   // the file was made public before the vault heard about the snapshot
-  assert.deepEqual(s.published.map((p) => p.roundsOnChain), [0]);
+  assert.ok(s.published[0].file.endsWith("round-1.json"));
+  assert.equal(s.published[0].roundsOnChain, 0);
 });
 
 test("tokens moved after the snapshot block change nothing in this round", async () => {
@@ -97,6 +98,11 @@ test("tokens moved after the snapshot block change nothing in this round", async
   const r = await s.bot().tick();
   assert.deepEqual([r.action, r.winner, r.tokenId], ["claimed", s.big.address, 1n]);
   assert.equal(await s.nft.ownerOf(1), s.big.address);
+  // every step's transaction hash is on record for the page to link to
+  const receipts = JSON.parse(readFileSync(join(s.dataDir, "receipts.json"), "utf8"));
+  assert.deepEqual(Object.keys(receipts["1"]).sort(), ["claim", "draw", "snapshot"]);
+  assert.equal(receipts["1"].claim, r.hash);
+  assert.equal((await provider.getTransactionReceipt(r.hash)).status, 1);
 });
 
 test("the next round is a fresh snapshot: new balances, only new blocks scanned", async () => {
