@@ -223,7 +223,9 @@
 /* ============================ CONFIG ============================
  * Fill these in after deployment. While VAULT is empty the page shows sample data. */
 const CONFIG = {
-  VAULT: "",                                             // RaffleVault address
+  // RaffleVault address. This is the address the factory 0x1EEfA1F50D9D1a1F56FB0a8E7cdaCB3cC5a38918 gives its first vault;
+  // until the token is launched nothing lives there and the page says so. Empty = sample data.
+  VAULT: "0x980A84dE55d667aEA4dE706dAEA8ECacc8620F5b",
   CHAIN_ID: 56,                                          // 56 = BNB Chain, 97 = BNB testnet
   RPC: "https://bsc-dataseed.binance.org",               // public read-only RPC
   OPENSEA_ITEM: "https://opensea.io/item/bsc/",          // + <nft>/<tokenId>
@@ -264,6 +266,7 @@ const RECORDS = 12; // rows shown in each record list; the contract keeps all of
 
 const TEXT = {
   zh: {
+    pending: "金库合约会在代币发行时创建，发行后这里自动显示链上的真实数据。",
     brand: "CHAINWORKS 抽奖金库", connect: "连接钱包", demo: "示例数据：合约地址还没有填写，下面的内容仅用于展示页面效果。",
     h1: "幕布之下，<br>是你的下一件奖品", lede: "每一笔交易税都进入金库：九成用来回购 Chainworks: OpenSea x BNB，每买到一个，就按持仓加权抽给一位持币人；一成归开发者。",
     sBalance: "回购资金池", sPrizes: "待抽奖品", sStage: "本轮状态", sRounds: "已开奖", rSpent: "累计回购",
@@ -290,6 +293,7 @@ const TEXT = {
     eWrongStage: "现在没有可以开奖的轮次。", eTooEarly: "还没到时间，稍后再试。", eFeeTooHigh: "当前 gas 价格下随机数费用超过上限，降低 gas 价格再试。", eFeeUnavailable: "金库余额不够支付随机数费用。", eUnknown: "交易失败：",
   },
   en: {
+    pending: "The vault contract is created when the token launches. Live on-chain data will appear here once it has.",
     brand: "CHAINWORKS RAFFLE VAULT", connect: "Connect wallet", demo: "Sample data: no contract address is configured yet, so this only shows how the page looks.",
     h1: "Under the cloth,<br>your next prize", lede: "Every trade's tax goes to the vault. Nine tenths buys Chainworks: OpenSea x BNB, and each one bought is raffled to a holder, with odds proportional to balance. One tenth goes to the developer.",
     sBalance: "Buyback pool", sPrizes: "Prizes waiting", sStage: "This round", sRounds: "Rounds won", rSpent: "Spent on buybacks",
@@ -322,7 +326,7 @@ const PLACEHOLDER = "data:image/svg+xml," + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><radialGradient id="g" cx=".5" cy=".78" r=".4"><stop offset="0" stop-color="#e8a04c" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><rect width="200" height="200" fill="#000"/><rect width="200" height="200" fill="url(#g)"/><path d="M62 70h76l14 62-22 20-16-18-14 22-18-20-20 14z" fill="#141516" stroke="#2a2b2e"/></svg>`);
 
 const $ = (id) => document.getElementById(id);
-const state = { lang: "zh", demo: !CONFIG.VAULT, account: null, data: null, mine: null, msg: null };
+const state = { lang: "zh", demo: !CONFIG.VAULT, pending: false, account: null, data: null, mine: null, msg: null };
 const t = (key) => TEXT[state.lang][key] ?? key;
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
@@ -418,7 +422,8 @@ function applyStaticText() {
   // data-i18n-html values come only from the TEXT table above, never from chain or user input
   for (const el of document.querySelectorAll("[data-i18n-html]")) el.innerHTML = t(el.dataset.i18nHtml);
   $("lang").textContent = state.lang === "zh" ? "EN" : "中文";
-  $("demoBanner").hidden = !state.demo;
+  $("demoBanner").hidden = !state.demo && !state.pending;
+  if (state.pending) $("demoBanner").textContent = t("pending");
   if (state.account) $("connect").textContent = short(state.account);
 }
 
@@ -597,7 +602,7 @@ function render() {
   $("mStatus").textContent = !m || !d ? "–" : m.balance >= d.minHolding ? t("stIn") : t("stLow");
   const action = drawAction(d);
   $("draw").textContent = t(action === "redraw" ? "redraw" : "draw");
-  $("draw").disabled = !action || !state.account || state.demo;
+  $("draw").disabled = !action || !state.account || state.demo || state.pending;
   const msg = $("msg");
   msg.textContent = state.msg ? t(state.msg.key) + (state.msg.extra ?? "") : "";
   msg.className = "msg" + (state.msg?.ok ? " ok" : "");
@@ -645,6 +650,9 @@ async function refresh() {
   }
   await ensureLib();
   if (!staticInfo) {
+    // nothing at the vault address yet: the token has not been launched
+    state.pending = (await reader.getCode(CONFIG.VAULT)) === "0x";
+    if (state.pending) return render();
     const [taxToken, nft, minHolding] = await Promise.all([vaultRead.taxToken(), vaultRead.nft(), vaultRead.minHolding()]);
     tokenRead = new lib.Contract(taxToken, ERC20, reader);
     nftRead = new lib.Contract(nft, ERC721, reader);
