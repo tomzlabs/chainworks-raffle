@@ -35,7 +35,7 @@ maxPriceWei 初始 0.15 BNB，maxDrawFeeWei 0.002 BNB。operator 初始为发币
   - https://repo.sourcify.dev/56/0x980A84dE55d667aEA4dE706dAEA8ECacc8620F5b
 - BscScan 上尚未显示验证（Sourcify 转交时对方返回当日提交上限）。`contracts/verify/` 里有完整的
   Standard-Json-Input 和两个合约的构造参数，可直接用于 BscScan 验证
-- 复现构建：`cd contracts && npm install && npm run build`；测试：`npm test`（15 项）
+- 复现构建：`cd contracts && npm install && npm run build`；测试（15 项）：先 `cd bot && npm install`（测试用到其中的快照生成代码），再回到 `contracts` 运行 `npm test`
 
 ## 3. 做什么
 
