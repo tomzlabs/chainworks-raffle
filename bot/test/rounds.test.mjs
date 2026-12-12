@@ -100,7 +100,7 @@ test("tokens moved after the snapshot block change nothing in this round", async
   assert.equal(await s.nft.ownerOf(1), s.big.address);
   // every step's transaction hash is on record for the page to link to
   const receipts = JSON.parse(readFileSync(join(s.dataDir, "receipts.json"), "utf8"));
-  assert.deepEqual(Object.keys(receipts["1"]).sort(), ["claim", "draw", "snapshot"]);
+  assert.deepEqual(Object.keys(receipts["1"]).sort(), ["claim", "draw", "snapshot", "vrf"]); // vrf: the transaction in which the random number arrived
   assert.equal(receipts["1"].claim, r.hash);
   assert.equal((await provider.getTransactionReceipt(r.hash)).status, 1);
 });

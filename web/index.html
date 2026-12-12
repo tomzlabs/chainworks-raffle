@@ -193,6 +193,7 @@
   <section class="block two">
     <div>
       <h2 data-i18n="tabActivity"></h2>
+      <p class="more" style="margin:0 0 18px" data-i18n="verifyNote"></p>
       <ul id="rounds" class="rounds"></ul>
       <p id="roundsEmpty" class="none" hidden data-i18n="roundsEmpty"></p>
       <p id="roundsMore" class="more" hidden></p>
@@ -291,7 +292,8 @@ const TEXT = {
     buysTitle: "回购记录", buysEmpty: "还没有回购过。", moneyTitle: "资金去向",
     rReceived: "累计税收收入", rDevPaid: "开发者分成（10%）已支付", rDevOwed: "开发者分成待支付", rDev: "开发者地址",
     roundNo: "第 {n} 轮", rsWon: "中奖地址 ", rsVoided: "快照作废，奖品回到队列", rsExpired: "无人领取，奖品回到队列",
-    ticketLine: "中奖号码 {ticket} / {total}，快照区块 {block}", snapLine: "快照区块 {block}", snapData: "快照数据", txClaim: "发奖交易", txDraw: "开奖交易", moreNote: "共 {n} 条，这里显示最近 {shown} 条，全部记录都在合约里。",
+    ticketLine: "中奖号码 {ticket} / {total}，快照区块 {block}", snapLine: "快照区块 {block}", snapData: "快照数据", txDraw: "① 请求随机数", txVrf: "② Chainlink 回传随机数（含 VRF 证明）", txClaim: "③ NFT 转给中奖地址",
+    vrfRequest: "VRF 请求编号 {id}", verifyNote: "每一轮都能自己核对：快照数据定下每个地址的号码区间；Chainlink 在链上验证 VRF 证明后回传随机数；中奖号码 = 随机数 ÷ 总权重的余数；号码落在谁的区间，NFT 就转给谁。", moreNote: "共 {n} 条，这里显示最近 {shown} 条，全部记录都在合约里。",
     dialNext: "下一件奖品", dialNow: "本轮奖品", dialSaving: "距离下一次回购", dialReady: "金库的钱够回购下一件了",
     mineTitle: "我的参与", rWallet: "钱包", rHolding: "我的持仓", rNeed: "最小持仓", rStatus: "状态",
     draw: "发起抽奖", redraw: "重新请求随机数",
@@ -322,7 +324,8 @@ const TEXT = {
     buysTitle: "Buyback records", buysEmpty: "Nothing bought yet.", moneyTitle: "Where the money goes",
     rReceived: "Tax received", rDevPaid: "Developer share (10%) paid", rDevOwed: "Developer share owed", rDev: "Developer address",
     roundNo: "Round {n}", rsWon: "Winner ", rsVoided: "Snapshot withdrawn, prize back in the queue", rsExpired: "Unclaimed, prize back in the queue",
-    ticketLine: "Ticket {ticket} of {total}, snapshot block {block}", snapLine: "Snapshot block {block}", snapData: "Snapshot data", txClaim: "Prize transfer", txDraw: "Draw request", moreNote: "{n} in total, the latest {shown} shown here. All of them are in the contract.",
+    ticketLine: "Ticket {ticket} of {total}, snapshot block {block}", snapLine: "Snapshot block {block}", snapData: "Snapshot data", txDraw: "1. Randomness requested", txVrf: "2. Chainlink delivers the random number (with VRF proof)", txClaim: "3. NFT sent to the winner",
+    vrfRequest: "VRF request {id}", verifyNote: "Every round can be checked: the snapshot fixes each address's ticket range; Chainlink delivers a random number after its VRF proof is verified on chain; the winning ticket is that number modulo the total weight; the NFT goes to whoever's range holds it.", moreNote: "{n} in total, the latest {shown} shown here. All of them are in the contract.",
     dialNext: "Next prize", dialNow: "This round's prize", dialSaving: "Progress to the next buyback", dialReady: "The vault can afford the next piece",
     mineTitle: "My entry", rWallet: "Wallet", rHolding: "My holding", rNeed: "Minimum holding", rStatus: "Status",
     draw: "Start the draw", redraw: "Request randomness again",
@@ -569,18 +572,18 @@ function renderLists(d) {
     // transaction hashes published by the round keeper (snapshots/receipts.json); absent for rounds it did not handle
     const lines = [outcome, [detail + " ", data]];
     const receipt = d.receipts?.[d.roundCount - i] ?? {};
-    const hashes = [["claim", "txClaim"], ["draw", "txDraw"]].filter(([kind]) => /^0x[0-9a-f]{64}$/i.test(receipt[kind] ?? ""));
-    if (hashes.length) {
-      lines.push(hashes.flatMap(([kind, label], k) => {
-        const tx = document.createElement("a");
-        tx.href = CONFIG.EXPLORER_TX + receipt[kind];
-        tx.target = "_blank";
-        tx.rel = "noopener noreferrer";
-        tx.textContent = `${receipt[kind].slice(0, 10)}…${receipt[kind].slice(-6)}`;
-        tx.title = receipt[kind];
-        return [(k ? "　" : "") + t(label) + " ", tx];
-      }));
+    // one line per step, in the order they happened, each linking to its transaction
+    for (const [kind, label] of [["draw", "txDraw"], ["vrf", "txVrf"], ["claim", "txClaim"]]) {
+      if (!/^0x[0-9a-f]{64}$/i.test(receipt[kind] ?? "")) continue;
+      const tx = document.createElement("a");
+      tx.href = CONFIG.EXPLORER_TX + receipt[kind];
+      tx.target = "_blank";
+      tx.rel = "noopener noreferrer";
+      tx.textContent = `${receipt[kind].slice(0, 10)}…${receipt[kind].slice(-6)}`;
+      tx.title = receipt[kind];
+      lines.push([t(label) + " ", tx]);
     }
+    if (r.requestId) lines.push(t("vrfRequest").replace("{id}", `${r.requestId.toString().slice(0, 8)}…${r.requestId.toString().slice(-6)}`));
     list.append(row(r.tokenId, [no, pieceName(r.tokenId)], lines, r.time));
   });
   more($("roundsMore"), d.roundCount, d.rounds.length);
@@ -687,7 +690,7 @@ function demoData() {
     buys: [[941n, 70, 2], [2817n, 64, 9], [1904n, 58, 20], [377n, 55, 40], [3051n, 54, 90]].map(([tokenId, price, hoursAgo]) => ({ tokenId, paidWei: m(price), timestamp: now - hoursAgo * 3600 })),
     buyCount: 5, fin: { received: m(812), devPaid: m(60), devOwed: 21200000000000000n },
     developer: "0x37953E3F9775e20BA227a8f22C876b7cCEE20c52",
-    receipts: { 4: { claim: "0x" + "ab12".repeat(16), draw: "0x" + "cd34".repeat(16) }, 2: { claim: "0x" + "ef56".repeat(16) } },
+    receipts: { 4: { claim: "0x" + "ab12".repeat(16), draw: "0x" + "cd34".repeat(16), vrf: "0x" + "9a8b".repeat(16) }, 2: { claim: "0x" + "ef56".repeat(16) } },
   };
 }
 
@@ -724,7 +727,7 @@ async function refresh() {
   ]);
   const plain = (r) => ({
     stage: Number(r.stage), tokenId: r.tokenId, winner: r.winner, snapshotBlock: Number(r.snapshotBlock), committedAt: Number(r.committedAt),
-    requestedAt: Number(r.requestedAt), drawnAt: Number(r.drawnAt), totalWeight: r.totalWeight, winningTicket: r.winningTicket,
+    requestedAt: Number(r.requestedAt), drawnAt: Number(r.drawnAt), totalWeight: r.totalWeight, winningTicket: r.winningTicket, requestId: r.requestId,
     time: Number(r.closedAt) || Number(r.drawnAt) || Number(r.committedAt), // when the round last moved on
   });
   state.data = {

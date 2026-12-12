@@ -22,6 +22,7 @@ export const VAULT_ABI = [
 ];
 const TOKEN_ABI = ["function balanceOf(address) view returns (uint256)"];
 const TRANSFER = id("Transfer(address,address,uint256)");
+const TICKET_DRAWN = id("TicketDrawn(uint256,uint256)");
 const REVIEW_SECONDS = 1800, STALE_SECONDS = 3600; // the contract's constants
 const ALWAYS_EXCLUDED = ["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dEaD"];
 
@@ -196,6 +197,12 @@ export function makeRoundBot({ wallet, vaultAddress, dataDir, dataUrl, startBloc
     const winner = snapshot.winnerOf(round.winningTicket);
     const delivered = await (await vault.claim(winner.holder, winner.start, winner.weight, winner.proof)).wait();
     await record(number, "claim", delivered.hash);
+    // the transaction in which Chainlink delivered the random number (its VRF proof is checked on chain in that transaction)
+    try {
+      const reads = logProvider ?? provider, head = await reads.getBlockNumber();
+      const logs = await patiently(() => reads.getLogs({ address: vaultAddress, topics: [TICKET_DRAWN, "0x" + number.toString(16).padStart(64, "0")], fromBlock: Math.max(0, head - 4900), toBlock: head }));
+      if (logs.length) await record(number, "vrf", logs[logs.length - 1].transactionHash);
+    } catch (error) { log(`could not find the randomness transaction of round ${number}:`, explain(error)); }
     return { action: "claimed", round: number, winner: winner.holder, tokenId: round.tokenId, hash: delivered.hash, done };
   }
 
