@@ -73,5 +73,8 @@
   "draw": "0x87979d5ac2d9aab75bfa22fb128a0cfd698f29c67b0c34e2f097d96e5ce88255",
   "claim": "0x413adfed9774d622b67f669e453f19c40f656739a729d97a9a9ac2b2ec052ee4",
   "vrf": "0xcc8f5030ceb33b7b9ea4622eb46baa3b8ef6e6c8da489f9e97489443e6419b8f"
+ },
+ "14": {
+  "snapshot": "0xeb1d92f14cc0a9a686c1773fc2486692727b6eae4db778befccac2817154ffd0"
  }
 }
