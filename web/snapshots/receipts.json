@@ -76,6 +76,7 @@
  },
  "14": {
   "snapshot": "0xeb1d92f14cc0a9a686c1773fc2486692727b6eae4db778befccac2817154ffd0",
-  "draw": "0x19fb0b1ca7e9b383fe2c8aec5e15225367a4a0a7e07cc1a42ccd46361db5d36b"
+  "draw": "0x19fb0b1ca7e9b383fe2c8aec5e15225367a4a0a7e07cc1a42ccd46361db5d36b",
+  "claim": "0x277cb45bc6e52fbfe56ad99ca0287316fadf6fc1072f59626501f34f86180213"
  }
 }
